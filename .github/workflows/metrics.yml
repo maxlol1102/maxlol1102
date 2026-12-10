@@ -18,7 +18,7 @@ jobs:
   metrics:
     runs-on: ubuntu-latest
     steps:
-      # Profile overview: activity, community, repositories, achievements
+      # Profile overview: activity, community, repositories
       - name: Overview
         uses: lowlighter/metrics@latest
         with:
@@ -27,10 +27,6 @@ jobs:
           committer_message: "chore: update metrics overview [skip ci]"
           config_timezone: Asia/Ho_Chi_Minh
           base: header, activity, community, repositories
-          plugin_achievements: yes
-          plugin_achievements_display: compact
-          plugin_achievements_threshold: B
-          plugin_achievements_secrets: yes
 
       # Isometric commit calendar for the last 12 months
       - name: Calendar
@@ -56,9 +52,12 @@ jobs:
           plugin_languages: yes
           plugin_languages_sections: most-used, recently-used
           plugin_languages_limit: 8
-          plugin_languages_threshold: 2%
+          plugin_languages_threshold: 0%
+          plugin_languages_details: percentage
           plugin_languages_ignored: html, css, scss, blade, jupyter notebook, plpgsql, tex
+          plugin_languages_recent_days: 30
           plugin_habits: yes
           plugin_habits_facts: yes
           plugin_habits_charts: yes
           plugin_habits_days: 30
+          plugin_habits_from: 300

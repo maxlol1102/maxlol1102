@@ -48,7 +48,7 @@
 <h3 align="center">📊 GitHub metrics</h3>
 
 <p align="center">
-  <img src="metrics/overview.svg" alt="Profile overview: activity, community, repositories and achievements" />
+  <img src="metrics/overview.svg" alt="Profile overview: activity, community and repositories" />
 </p>
 
 <p align="center">
