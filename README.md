@@ -1,8 +1,25 @@
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/maxlol1102/maxlol1102/gitascii/profiles/default/dark.svg">
-<source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/maxlol1102/maxlol1102/gitascii/profiles/default/light.svg">
-<img alt="GitAscii Profile" src="https://raw.githubusercontent.com/maxlol1102/maxlol1102/gitascii/profiles/default/dark.svg" width="100%">
-</picture>
+<!-- Các box dưới đây do profile-card/build.py vẽ. Sửa nội dung trong profile-card/config.yml -->
+<p align="center">
+  <img src="profile-card/dist/header.svg" alt="Nguyen Vu, tech stack" width="100%" />
+</p>
+<p align="center">
+  <img src="profile-card/dist/showcase.svg" alt="Let's do it" width="100%" />
+</p>
+<p align="center">
+  <a href="https://github.com/maxlol1102"><img src="profile-card/dist/social-github.svg" alt="GitHub" height="40" /></a>
+  <img src="profile-card/dist/social-linkedin.svg" alt="LinkedIn" height="40" />
+  <img src="profile-card/dist/social-instagram.svg" alt="Instagram" height="40" />
+  <img src="profile-card/dist/social-facebook.svg" alt="Facebook" height="40" />
+  <img src="profile-card/dist/social-gmail.svg" alt="Gmail" height="40" />
+  <img src="profile-card/dist/social-discord.svg" alt="Discord" height="40" />
+  <a href="https://github.com/maxlol1102?tab=repositories"><img src="profile-card/dist/social-repo.svg" alt="Repositories" height="40" /></a>
+</p>
+<p align="center">
+  <img src="profile-card/dist/globe-quote.svg" alt="Developer quote of the day" width="100%" />
+</p>
+<p align="center">
+  <img src="profile-card/dist/snake.svg" alt="Contribution snake" width="100%" />
+</p>
 
 ![greetings](https://user-images.githubusercontent.com/73187712/208087134-27c9c64d-1fed-483d-b2e7-9d6f1cd41fe3.gif)
 

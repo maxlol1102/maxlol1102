@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="800" height="220" viewBox="0 0 800 220" role="img">
+<title>LET&#x27;S DO IT</title>
+<defs><radialGradient id="sg0"><stop offset="0" stop-color="#6cc382" stop-opacity=".45"/><stop offset="1" stop-color="#6cc382" stop-opacity="0"/></radialGradient><radialGradient id="sg1"><stop offset="0" stop-color="#e66473" stop-opacity=".45"/><stop offset="1" stop-color="#e66473" stop-opacity="0"/></radialGradient><radialGradient id="sg2"><stop offset="0" stop-color="#8a6cff" stop-opacity=".45"/><stop offset="1" stop-color="#8a6cff" stop-opacity="0"/></radialGradient><clipPath id="left"><rect width="564" height="220" rx="14"/></clipPath></defs>
+<style>
+    @keyframes drift1 { 0%,100% { transform: translate(0,0); opacity:.55 } 50% { transform: translate(22px,-16px); opacity:.85 } }
+    @keyframes drift2 { 0%,100% { transform: translate(0,0); opacity:.45 } 50% { transform: translate(-20px,14px); opacity:.75 } }
+    .orb0 { animation: drift1 10s ease-in-out infinite }
+    .orb1 { animation: drift2 12s ease-in-out infinite }
+    .orb2 { animation: drift1 9s ease-in-out infinite 2s }
+    text { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif }
+    .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace }
+    @keyframes spin { to { transform: rotate(360deg) } }
+    .ring { transform-origin: 170px 110px; animation: spin 40s linear infinite }
+    @keyframes blink { 50% { opacity: 0 } }
+    .cursor { animation: blink 1s steps(1) infinite }
+    @keyframes pulse { 0%,100% { transform: scale(1) } 50% { transform: scale(1.12) } }
+    .pulse { transform-box: fill-box; transform-origin: center; animation: pulse 2.4s ease-in-out infinite }
+    @keyframes type { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 0 0 0) } }
+    .typed { animation: type 1.6s steps(24) .4s both }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+
+<rect width="564" height="220" rx="14" fill="#0b0b12"/>
+<g clip-path="url(#left)">
+  <circle class="orb orb0" cx="40" cy="200" r="150" fill="url(#sg0)"/><circle class="orb orb1" cx="330" cy="30" r="150" fill="url(#sg1)"/><circle class="orb orb2" cx="290" cy="230" r="120" fill="url(#sg2)"/>
+  <g fill="none" stroke="#fff" stroke-opacity=".08">
+    <circle cx="170" cy="110" r="45"/><circle cx="170" cy="110" r="90"/>
+    <circle class="ring" cx="170" cy="110" r="135" stroke-dasharray="4 10" stroke-opacity=".14"/>
+  </g>
+</g>
+<text class="mono" x="28" y="62" font-size="11" letter-spacing="3" fill="#7d8590">ONE CHANCE</text>
+<text x="28" y="104" font-size="24" font-weight="700" fill="#fff">LET&#x27;S</text><text x="28" y="134" font-size="24" font-weight="700" fill="#fff">DO IT</text>
+<text class="mono typed" x="28" y="178" font-size="12" fill="#7d8590">&gt; open to collaborations</text>
+<rect class="cursor" x="204.8" y="167" width="7" height="14" fill="#6cc382"/>
+<rect x="580.5" y="0.5" width="219" height="101.0" rx="14" fill="#0b0b12" stroke="#1e1e38"/><g transform="translate(676.0,24.0) scale(1.17)"><g class="pulse" style="animation-delay:0.0s" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></g></g><text x="690.0" y="76.0" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="2.5" fill="#7d8590">KEEP GRINDING</text><rect x="580.5" y="118.5" width="219" height="101.0" rx="14" fill="#0b0b12" stroke="#1e1e38"/><g transform="translate(676.0,142.0) scale(1.17)"><g class="pulse" style="animation-delay:1.2s" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></g></g><text x="690.0" y="194.0" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="2.5" fill="#7d8590">AIM FOR THE BEST</text>
+</svg>

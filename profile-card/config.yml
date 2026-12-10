@@ -1,0 +1,81 @@
+# ─────────────────────────────────────────────────────────────
+#  Cấu hình thẻ hồ sơ (profile card)
+#  Sửa file này rồi chạy:   python profile-card/build.py
+#  Ảnh SVG được ghi vào profile-card/dist/. Mở dist/preview.html để xem thử.
+#  GitHub Action "Profile card" cũng tự vẽ lại mỗi ngày.
+# ─────────────────────────────────────────────────────────────
+
+username: maxlol1102          # tài khoản GitHub: lấy ảnh đại diện và số commit
+name: Nguyen Vu               # tên lớn trên thẻ ảnh đại diện
+avatar: ""                    # để trống = dùng ảnh đại diện GitHub; hoặc tên file trong profile-card/
+
+# Màu dùng chung (mã hex)
+colors:
+  card: "#0b0b12"             # nền các box
+  card_border: "#1e1e38"      # viền box
+  text: "#e6edf3"             # chữ chính
+  muted: "#7d8590"            # chữ phụ
+  accent: "#6cc382"           # màu nhấn: dấu nháy, chấm xanh, con trỏ
+  snake: "#a64dff"            # con rắn chạy trên lưới commit
+  orbs: ["#6cc382", "#e66473", "#50a0dc"]   # 3 đốm sáng mờ trôi trong nền box
+
+# ── Box 1: Tech stack (icon lấy từ profile-card/icons/<icon>.svg) ──
+tech_title: TECH STACK
+tech:
+  - { label: TypeScript, icon: typescript }
+  - { label: JavaScript, icon: javascript }
+  - { label: HTML5,      icon: html5 }
+  - { label: CSS3,       icon: css3 }
+  - { label: Sass,       icon: sass }
+  - { label: Bash,       icon: bash, invert: true }
+  - { label: Vue.js,     icon: vuejs }
+  - { label: "C#",       icon: csharp }
+  - { label: PHP,        icon: php }
+  - { label: Python,     icon: python }
+  - { label: Java,       icon: java }
+  - { label: C,          icon: c }
+  - { label: "C++",      icon: cplusplus }
+  - { label: Docker,     icon: docker }
+  - { label: GitHub,     icon: github, invert: true }   # invert: đổi logo đen thành trắng
+  - { label: Next.js,    icon: nextjs, invert: true }
+  - { label: MySQL,      icon: mysql }
+
+# ── Box 2: Khẩu hiệu ──
+showcase:
+  tag: ONE CHANCE
+  title: ["LET'S", "DO IT"]
+  prompt: open to collaborations
+  cards:
+    - { icon: target, text: KEEP GRINDING }       # icon: target | star | bolt | heart
+    - { icon: star,   text: AIM FOR THE BEST }
+
+# ── Box 3: Nút mạng xã hội (icon trong profile-card/icons/social/) ──
+# url để trống thì nút vẫn hiện nhưng không bấm được. Email ghi dạng mailto:ten@gmail.com
+socials:
+  - { label: GitHub,       icon: github,    color: "#f0f6fc", url: "https://github.com/maxlol1102" }
+  - { label: LinkedIn,     icon: linkedin,  color: "#0a66c2", url: "" }
+  - { label: Instagram,    icon: instagram, color: "#e1306c", url: "" }
+  - { label: Facebook,     icon: facebook,  color: "#1877f2", url: "" }
+  - { label: Gmail,        icon: gmail,     color: "#ea4335", url: "" }
+  - { label: Discord,      icon: discord,   color: "#5865f2", url: "" }
+  - { label: Repositories, icon: repo,      color: "#3fb950", url: "https://github.com/maxlol1102?tab=repositories" }
+
+# ── Box 4: Quả địa cầu xoay ──
+globe:
+  color: "#b6a891"
+  caption: BASED IN VIETNAM · UTC+7
+
+# ── Box 5: Câu nói mỗi ngày (mỗi ngày lấy một câu, lần lượt) ──
+quote_title: DEVELOPER QUOTE
+quotes:
+  - { text: "Computers are good at following instructions, but not at reading your mind.", author: Donald Knuth }
+  - { text: "First, solve the problem. Then, write the code.", author: John Johnson }
+  - { text: "Simplicity is prerequisite for reliability.", author: Edsger W. Dijkstra }
+  - { text: "Make it work, make it right, make it fast.", author: Kent Beck }
+  - { text: "Programs must be written for people to read, and only incidentally for machines to execute.", author: Harold Abelson }
+  - { text: "Talk is cheap. Show me the code.", author: Linus Torvalds }
+  - { text: "Any fool can write code that a computer can understand. Good programmers write code that humans can understand.", author: Martin Fowler }
+
+# ── Box 6: Lưới commit 12 tháng với con rắn ──
+contrib_title: CONTRIBUTION SNAKE
+contrib_colors: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"]   # 0 commit → nhiều nhất

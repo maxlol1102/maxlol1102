@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="117" height="40" viewBox="0 0 117 40" role="img">
+<title>Facebook</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1877f2" stop-opacity=".28"/><stop offset=".6" stop-color="#0d1117"/></linearGradient><linearGradient id="edge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1877f2"/><stop offset=".5" stop-color="#1877f2" stop-opacity=".15"/><stop offset="1" stop-color="#1877f2"/></linearGradient></defs>
+<style>
+    text { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif }
+    @keyframes glow { 0%,100% { stroke-opacity: .45 } 50% { stroke-opacity: 1 } }
+    .edge { animation: glow 3s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+
+<rect x="1" y="1" width="115" height="38" rx="19" fill="url(#bg)"/>
+<rect class="edge" x="1" y="1" width="115" height="38" rx="19" fill="none" stroke="url(#edge)" stroke-width="1.5"/>
+<svg x="16" y="12" width="16" height="16" viewBox="0 0 24 24" fill="#1877f2"><path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/></svg>
+<text x="40" y="24.5" font-size="12.5" font-weight="700" fill="#fff">Facebook</text>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="94" height="40" viewBox="0 0 94 40" role="img">
+<title>Gmail</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ea4335" stop-opacity=".28"/><stop offset=".6" stop-color="#0d1117"/></linearGradient><linearGradient id="edge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ea4335"/><stop offset=".5" stop-color="#ea4335" stop-opacity=".15"/><stop offset="1" stop-color="#ea4335"/></linearGradient></defs>
+<style>
+    text { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif }
+    @keyframes glow { 0%,100% { stroke-opacity: .45 } 50% { stroke-opacity: 1 } }
+    .edge { animation: glow 3s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+
+<rect x="1" y="1" width="92" height="38" rx="19" fill="url(#bg)"/>
+<rect class="edge" x="1" y="1" width="92" height="38" rx="19" fill="none" stroke="url(#edge)" stroke-width="1.5"/>
+<svg x="16" y="12" width="16" height="16" viewBox="0 0 24 24" fill="#ea4335"><path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z"/></svg>
+<text x="40" y="24.5" font-size="12.5" font-weight="700" fill="#fff">Gmail</text>
+</svg>

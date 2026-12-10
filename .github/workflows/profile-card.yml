@@ -1,0 +1,39 @@
+# Vẽ lại các box của trang hồ sơ (profile-card/build.py) mỗi ngày.
+name: Profile card
+
+on:
+  schedule:
+    - cron: "5 17 * * *"   # 00:05 giờ Việt Nam: đổi câu nói, cập nhật lưới commit
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["profile-card/**", "!profile-card/dist/**", ".github/workflows/profile-card.yml"]
+
+permissions:
+  contents: write
+
+concurrency: profile-card
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the cards
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          pip install --quiet pyyaml
+          python profile-card/build.py
+      - name: Commit the cards if they changed
+        run: |
+          git add profile-card/dist
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --message "profile-card: redraw [skip ci]"
+          git pull --quiet --rebase
+          git push --quiet
