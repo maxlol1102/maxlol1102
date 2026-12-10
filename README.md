@@ -65,7 +65,7 @@
 </p>
 
 <p align="center">
-  <img src="koi/koi.gif" width="100%" alt="A pixel-art koi drawn from my GitHub activity" />
+  <img src="koi/koi.gif" width="256" alt="A pixel-art koi drawn from my GitHub activity" />
 </p>
 
 <p align="center"><sub>Calendar by <a href="https://github.com/lowlighter/metrics">lowlighter/metrics</a> · koi by <a href="https://github.com/yalongwastaken/git-koi">git-koi</a>, both redrawn daily</sub></p>
