@@ -28,7 +28,6 @@
 
 | Project | What it is | Stack |
 |---|---|---|
-| [UWW CS Alumni Network](https://github.com/maxlol1102/PROJECT_UWWNetwork) | Alumni network for the UW–Whitewater CS Department, 2013 to now | TypeScript, PostgreSQL |
 | [Book Matching](https://github.com/maxlol1102/PROJECT_BookMatching) | Scrapes and matches book data from BooksToScrape and Open Library ([live](https://maxlol1102.github.io/PROJECT_BookMatching/)) | Python, JavaScript |
 | [Delta-Compressed Bloom Filter](https://github.com/maxlol1102/CLASS_DeltaCompressionBloomFilter) | XOR-delta + RLE compressed Bloom filters for syncing distributed systems, with benchmarks | Java, Jupyter |
 | [Personal Finance Management](https://github.com/maxlol1102/PROJECT_PersonalFinanceManagement) | Tracks income, expenses and investments, with Google Cloud Storage backup | Python |
