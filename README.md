@@ -12,8 +12,12 @@
 
 <br />
 🎓 I earned my M.S. in Computer Science from the University of Wisconsin–Whitewater.
+
 💼 I'm now a software engineer in Vietnam, building AI-powered tools, web apps and 3D web experiences.
+
 🤝 I'm open to freelance work in web apps, data and AI, test automation and 3D web, so feel free to reach out.
+
 🧠 I'm interested in Bayesian modeling, LLM agents and turning data into better decisions.
+
 🥊 Outside of work, I'm an amateur boxer.
 #
