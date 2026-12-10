@@ -51,8 +51,4 @@
   <img src="metrics/calendar.svg" alt="Contribution calendar for the last 12 months" />
 </p>
 
-<p align="center">
-  <img src="metrics/languages.svg" alt="Recently used languages and coding habits" />
-</p>
-
 <p align="center"><sub>Generated daily with <a href="https://github.com/lowlighter/metrics">lowlighter/metrics</a></sub></p>
