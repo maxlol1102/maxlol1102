@@ -2,7 +2,7 @@
 
 ### <div align="center">Hi there, I'm Jay <img src="https://iam-weijie.github.io/wave/hand-emoji.svg" alt="Animated Emoji" width="50" height="45"></div>
 
-<div align="center">Software engineer · M.S. graduate of the University of Wisconsin–Whitewater · based in Vietnam</div>
+<div align="center">M.S. graduate of the University of Wisconsin–Whitewater · based in Vietnam</div>
 
 <br />
 
@@ -15,22 +15,6 @@
 🧠 Interested in Bayesian modeling, LLM agents and anything that turns data into useful decisions.
 
 🥊 Tech enthusiast by day, amateur boxer by night.
-
-#
-
-### What I've been building
-
-- **Interactive 3D museum on the web**: walk-through virtual heritage museum with 100 3D artifacts, 360° viewers and voice narration (Three.js). [Live demo](https://hien-vat-mo-hinh-3d.pages.dev)
-- **AI test automation kit**: a Claude Code plugin where an orchestrator agent and 8 sub-agents read requirement docs, design test cases, generate test data, run tests in the browser with Playwright and report bugs.
-- **Bayesian sports prediction**: dynamic Bradley–Terry models for UFC fights and a graph neural network for FIFA World Cup matchups, compared against LLM forecasts (graduate capstone).
-
-### Public projects
-
-| Project | What it is | Stack |
-|---|---|---|
-| [Book Matching](https://github.com/maxlol1102/PROJECT_BookMatching) | Scrapes and matches book data from BooksToScrape and Open Library ([live](https://maxlol1102.github.io/PROJECT_BookMatching/)) | Python, JavaScript |
-| [Delta-Compressed Bloom Filter](https://github.com/maxlol1102/CLASS_DeltaCompressionBloomFilter) | XOR-delta + RLE compressed Bloom filters for syncing distributed systems, with benchmarks | Java, Jupyter |
-| [Personal Finance Management](https://github.com/maxlol1102/PROJECT_PersonalFinanceManagement) | Tracks income, expenses and investments, with Google Cloud Storage backup | Python |
 
 #
 
