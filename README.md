@@ -48,15 +48,11 @@
 <h3 align="center">📊 GitHub metrics</h3>
 
 <p align="center">
-  <img src="metrics/overview.svg" alt="Profile overview: activity, community and repositories" />
-</p>
-
-<p align="center">
   <img src="metrics/calendar.svg" alt="Contribution calendar for the last 12 months" />
 </p>
 
 <p align="center">
-  <img src="metrics/languages.svg" alt="Most used and recently used languages, coding habits" />
+  <img src="metrics/languages.svg" alt="Recently used languages and coding habits" />
 </p>
 
 <p align="center"><sub>Generated daily with <a href="https://github.com/lowlighter/metrics">lowlighter/metrics</a></sub></p>
