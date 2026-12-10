@@ -45,9 +45,18 @@
 
 #
 
-<h3 align="center">🔥 Streak Stats</h3>
-<div align="center">
-  <a href="https://git.io/streak-stats">
-    <img src="https://streak-stats.demolab.com?user=maxlol1102&theme=shadow-blue&border_radius=10&date_format=j%20M%5B%20Y%5D&card_width=500&border=2774A2F4" alt="GitHub Streak" />
-  </a>
-</div>
+<h3 align="center">📊 GitHub metrics</h3>
+
+<p align="center">
+  <img src="metrics/overview.svg" alt="Profile overview: activity, community, repositories and achievements" />
+</p>
+
+<p align="center">
+  <img src="metrics/calendar.svg" alt="Contribution calendar for the last 12 months" />
+</p>
+
+<p align="center">
+  <img src="metrics/languages.svg" alt="Most used and recently used languages, coding habits" />
+</p>
+
+<p align="center"><sub>Generated daily with <a href="https://github.com/lowlighter/metrics">lowlighter/metrics</a></sub></p>
