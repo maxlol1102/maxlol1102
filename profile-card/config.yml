@@ -33,7 +33,7 @@ colors:
   text: "#e6edf3"             # chữ chính
   muted: "#7d8590"            # chữ phụ
   accent: "#6cc382"           # màu nhấn: dấu nháy, chấm xanh, con trỏ
-  snake: "#a64dff"            # con rắn chạy trên lưới commit
+  snake: "#58a6ff"            # con rắn chạy trên lưới commit (xanh dương: hợp nền tối và gợn nước ở box đầu)
   orbs: ["#6cc382", "#e66473", "#50a0dc"]   # 3 đốm sáng mờ trôi trong nền box
 
 # ── Box 1: Tech stack (icon lấy từ profile-card/icons/<icon>.svg) ──
@@ -105,7 +105,7 @@ quotes:
 
 # ── Box 6: Lưới commit 12 tháng với con rắn ──
 contrib_footer: ""            # dòng chữ nhỏ cuối box commit; để trống = không hiện
-snake_step: 0.1               # số giây rắn bò qua một ô (trước là 0.055; lớn hơn = chậm hơn)
+snake_step: 0.13              # số giây rắn bò qua một ô (trước là 0.1; lớn hơn = chậm hơn)
 snake_length: 3               # số đốt lúc đầu; mỗi lần ăn một ô commit dài thêm một đốt
 snake_max_length: 30          # dài tối đa; lưới chỉ 7 hàng nên rắn dài quá sẽ tự kẹt
 contrib_colors: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"]   # 0 commit → nhiều nhất
