@@ -244,7 +244,7 @@ def koi_fish(color_body="#f6f1e7", color_spot="#ff6a2b") -> str:
 <circle cx="30" cy="-5" r="1.4" fill="#1b1b1b"/><circle cx="30" cy="5" r="1.4" fill="#1b1b1b"/>"""
 
 
-def koi_from_gif(path: str) -> tuple[str, int, int]:
+def koi_from_gif(path: str, flip: bool = True) -> tuple[str, int, int]:
     """Lấy con koi pixel-art từ GIF của git-koi (koi/koi.gif): cắt sát con cá, đổi nền đen
     thành trong suốt, lưu thành WebP động. Trả về (data URI, rộng, cao)."""
     from io import BytesIO
@@ -253,6 +253,8 @@ def koi_from_gif(path: str) -> tuple[str, int, int]:
     frames, durations, box = [], [], None
     for f in ImageSequence.Iterator(im):
         rgba = f.convert("RGBA")
+        if flip:  # trong GIF git-koi đầu cá quay sang trái; lật lại cho đầu quay sang phải (+x = hướng bơi)
+            rgba = rgba.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         # điểm đen tuyền (0,0,0) là nước, cho trong suốt
         rgba.putdata([(r, g, b, 0) if r == g == b == 0 else (r, g, b, 255) for r, g, b, _ in rgba.getdata()])
         frames.append(rgba)
@@ -311,7 +313,7 @@ def koi_swim(k: dict, route: str, seconds: float) -> tuple[str, str]:
     lát gần đuôi đi sau một khoảng bằng đúng vị trí của nó trên thân. Nhờ vậy ở khúc cua cả thân
     uốn theo đường cong (như toa tàu). Thêm một sóng lắc nhỏ chạy từ đầu ra đuôi cho giống quẫy.
     Trả về (defs, phần vẽ). Ảnh chỉ nhúng một lần trong defs, các lát dùng lại bằng <use>."""
-    uri, kw, kh = koi_from_gif(k["source"])
+    uri, kw, kh = koi_from_gif(k["source"], k.get("flip", True))
     s = k.get("scale", 1)
     w, h = kw * s, kh * s
     x0, y0 = -w / 2, -h / 2

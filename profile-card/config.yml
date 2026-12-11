@@ -19,6 +19,7 @@ intro:
   koi:                                # cá koi bơi phía sau chữ
     enabled: true
     source: koi/koi.gif               # con koi của git-koi (đổi mỗi ngày); để trống "" = koi vẽ bằng SVG
+    flip: true                        # lật cá nếu thấy cá bơi giật lùi (đuôi đi trước)
     scale: 1.3                        # cỡ con koi (1 = đúng cỡ git-koi vẽ)
     opacity: 0.75                     # 0 = trong suốt, 1 = rõ hẳn (cao quá sẽ che chữ)
     seconds: 48                       # số giây bơi hết một vòng (lớn hơn = chậm hơn)
