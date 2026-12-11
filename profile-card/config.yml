@@ -16,6 +16,7 @@ avatar_position: xMidYMax     # phần ảnh được giữ khi cắt: xMid + YM
 intro:
   window_title: ~/jay/about.md
   status: open to freelance           # nhãn xanh nhấp nháy góc trên phải; để trống "" = ẩn
+  ripple: true                        # giọt nước rơi ngẫu nhiên ở chỗ không có chữ; false = tắt
   greeting: Hi there, I'm Vu.
   subtitle: M.S. Computer Science · University of Wisconsin–Whitewater · based in Vietnam
   bio:

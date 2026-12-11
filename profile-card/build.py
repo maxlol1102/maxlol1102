@@ -21,6 +21,7 @@ import html
 import json
 import math
 import os
+import random
 import shutil
 import subprocess
 import urllib.request
@@ -222,8 +223,152 @@ def wrap_px(text: str, size: float, max_px: float) -> list[str]:
     return lines + [cur] if cur else lines
 
 
-def card_intro(cfg: dict) -> str:
+RIPPLE_DEFS = """
+<radialGradient id="wvh" cx=".5" cy=".5" r=".5">
+  <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".44" stop-color="#fff" stop-opacity="0"/>
+  <stop offset=".53" stop-color="#fff" stop-opacity=".22"/><stop offset=".6" stop-color="#fff" stop-opacity=".02"/>
+  <stop offset=".7" stop-color="#fff" stop-opacity=".5"/><stop offset=".78" stop-color="#fff" stop-opacity=".04"/>
+  <stop offset=".9" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="bump" cx=".5" cy=".5" r=".5">
+  <stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".6" stop-color="#fff" stop-opacity=".45"/>
+  <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+</radialGradient>
+<filter id="lake" filterUnits="userSpaceOnUse" x="-62" y="-62" width="124" height="124" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="9" result="n"/>
+  <feDisplacementMap in="SourceAlpha" in2="n" scale="3.5" xChannelSelector="R" yChannelSelector="G" result="wob"/>
+  <feGaussianBlur in="wob" stdDeviation="1.1" result="h"/>
+  <feMorphology in="h" operator="dilate" radius="2" result="hm"/>
+  <feSpecularLighting in="h" surfaceScale="7" specularConstant="2.1" specularExponent="16" lighting-color="#e4f5ff" result="s">
+    <feDistantLight azimuth="235" elevation="30"/></feSpecularLighting>
+  <feComposite in="s" in2="hm" operator="in" result="hi"/>
+  <feSpecularLighting in="h" surfaceScale="7" specularConstant=".9" specularExponent="8" lighting-color="#5fa8ff" result="s2">
+    <feDistantLight azimuth="20" elevation="34"/></feSpecularLighting>
+  <feComposite in="s2" in2="hm" operator="in" result="rim"/>
+  <feDiffuseLighting in="h" surfaceScale="7" diffuseConstant="1" lighting-color="#fff" result="df">
+    <feDistantLight azimuth="55" elevation="30"/></feDiffuseLighting>
+  <feColorMatrix in="df" values="0 0 0 0 0  0 0 0 0 .02  0 0 0 0 .05  2.2 0 0 0 -1.1" result="sh0"/>
+  <feComposite in="sh0" in2="hm" operator="in" result="sh"/>
+  <feMerge><feMergeNode in="sh"/><feMergeNode in="rim"/><feMergeNode in="hi"/></feMerge>
+</filter>"""
+
+
+def ripple_layer(boxes: list[tuple[float, float, float, float]], H: int, seed: str) -> tuple[str, str, str]:
+    """Giọt nước rơi ngẫu nhiên xuống "mặt hồ" ở chỗ không có chữ (kiểu jquery.ripples, không cần chuột).
+
+    Sóng là bản đồ độ cao (alpha) được chiếu sáng bằng feSpecularLighting/feDiffuseLighting nên có khối.
+    Có vài "nguồn giọt", mỗi nguồn có chu kỳ là số nguyên tố khác nhau; mỗi lần rơi nguồn đó nhảy sang
+    một chỗ trống khác (cỡ, độ mạnh, hướng bắn khác nhau, thỉnh thoảng có giọt thứ hai rơi kèm).
+    boxes: khung (x, y, w, h) của chữ và nút, sóng luôn cách chúng ít nhất MARGIN px.
+    Chỉ dùng CSS animation + filter tĩnh vì README nhúng SVG bằng <img> (không chạy JS).
+    Trả về (defs, style, body)."""
+    rnd = random.Random(seed)
+    R0, GROW, MARGIN = 40, 3.8, 16
+    EASE = "cubic-bezier(.16,.62,.3,1)"
+    PERIODS, SLOTS = [23, 29, 31, 37, 41, 47], [7, 6, 5, 6, 5, 4]   # trung bình ~5,5 giây một giọt
+    D = R0 * 0.62  # quãng bay của giọt bắn
+
+    def free(cx, cy, r):
+        if cy - r < 40 or cx - r < 6 or cx + r > WIDTH - 6 or cy + r > H + 4:
+            return False
+        return all(math.hypot(max(x - cx, 0, cx - x - w), max(y - cy, 0, cy - y - h)) >= r + MARGIN
+                   for x, y, w, h in boxes)
+
+    def pick(used):
+        for _ in range(20000):
+            r = rnd.uniform(16, 40)
+            cx, cy = rnd.uniform(0, WIDTH), rnd.uniform(36, H)
+            if free(cx, cy, r) and all(math.hypot(cx - a, cy - b) > 30 for a, b, _ in used):
+                return round(cx, 1), round(cy, 1), round(r, 1)
+        return None
+
+    def kf(name, T, pts):
+        out = []
+        for i, (t, decl, ease) in enumerate(pts):
+            pct = f"{t / T * 100:.3f}%" + (",100%" if i == len(pts) - 1 else "")
+            out.append(f"{pct} {{ {decl};{f' animation-timing-function: {ease};' if ease else ''} }}")
+        return f"@keyframes {name} {{ {' '.join(out)} }}"
+
+    def steps(name, values):  # giữ mỗi giá trị trọn một lần rơi rồi nhảy sang giá trị kế
+        n = len(values)
+        return (f"@keyframes {name} {{ " + " ".join(f"{k / n * 100:.4f}% {{ {v} }}" for k, v in enumerate(values))
+                + f" 100% {{ {values[-1]} }} }}")
+
+    def drop_css(tag, T):
+        return [
+            kf(f"gr{tag}", T, [(0, "transform: scale(.06)", EASE), (GROW, "transform: scale(1)", None)]),
+            kf(f"fd{tag}", T, [(0, "opacity: 0", None), (0.15, "opacity: 1", "ease-in-out"), (GROW, "opacity: 0", None)]),
+            kf(f"hit{tag}", T, [(0, "transform: scale(.3); opacity: 0", None), (0.08, "transform: scale(1); opacity: 1", "ease-out"),
+                                (0.45, "transform: scale(1.4); opacity: 0", None)]),
+            kf(f"reb{tag}", T, [(0, "transform: scale(.2); opacity: 0", None), (0.5, "transform: scale(.2); opacity: 0", "ease-out"),
+                                (0.68, "transform: scale(1); opacity: 1", "ease-in"), (1.0, "transform: scale(.3); opacity: 0", None)]),
+            kf(f"dr{tag}", T, [(0, "transform: translateX(0) scale(.6); opacity: 0", None),
+                               (0.06, "transform: translateX(1px) scale(1); opacity: 1", "cubic-bezier(.25,.7,.45,1)"),
+                               (0.6, f"transform: translateX({D:.1f}px) scale(.75); opacity: 1", None),
+                               (0.66, f"transform: translateX({D:.1f}px) scale(.3); opacity: 0", None)]),
+            kf(f"lr{tag}", T, [(0, "transform: scale(.1); opacity: 0", None), (0.6, "transform: scale(.1); opacity: 0", None),
+                               (0.66, "transform: scale(.3); opacity: .9", EASE), (1.7, "transform: scale(1); opacity: 0", None)]),
+        ] + [f".{nm}{tag} {{ animation: {nm}{tag} {T}s linear infinite }}" for nm in ("gr", "fd", "hit", "reb", "dr", "lr")]
+
+    def drop_svg(tag, delay, packets, n_drops, r_hit):
+        g = [f'<circle class="c hit{tag}" r="{r_hit:.1f}" fill="url(#bump)" style="animation-delay:{delay:.2f}s"/>',
+             f'<circle class="c reb{tag}" r="{r_hit * 0.6:.1f}" fill="url(#bump)" style="animation-delay:{delay:.2f}s"/>']
+        for sc, lag, amp in packets:  # chuỗi gợn chính + chuỗi gợn phụ yếu hơn
+            dl = f"{delay + lag:.2f}s"
+            g.append(f'<g opacity="{amp}"><g class="f fd{tag}" style="animation-delay:{dl}"><circle class="w gr{tag}" '
+                     f'r="{R0 * sc:.1f}" fill="url(#wvh)" style="animation-delay:{dl}"/></g></g>')
+        base = rnd.uniform(0, 360)
+        for j in range(n_drops):  # giọt bắn ra rồi rơi lại tạo gợn nhỏ
+            ang = base + j * 360 / n_drops + rnd.uniform(-28, 28)
+            dl = f"{delay + rnd.uniform(0, 0.07):.2f}s"
+            g.append(f'<g transform="rotate({ang:.0f}) scale({rnd.uniform(0.65, 1.08):.2f})">'
+                     f'<circle class="c dr{tag}" r="{rnd.uniform(1.8, 2.7):.1f}" fill="url(#bump)" style="animation-delay:{dl}"/>'
+                     f'<circle class="c lr{tag}" cx="{D:.1f}" r="{rnd.uniform(4, 6.5):.1f}" fill="none" stroke="#fff" '
+                     f'stroke-width="1.6" vector-effect="non-scaling-stroke" style="animation-delay:{dl}"/></g>')
+        return "".join(g)
+
+    css, body = [], []
+    for i, (T, n) in enumerate(zip(PERIODS, SLOTS)):
+        d = round(0.6 + rnd.uniform(0, 14), 2)
+        spots = []
+        for _ in range(n):
+            s = pick(spots)
+            if s:
+                spots.append(s)
+        if not spots:
+            continue
+        poss, rots, amps, twins = [], [], [], []
+        for cx, cy, r in spots:
+            poss.append(f"transform: translate({cx}px,{cy}px) scale({r / R0:.3f})")
+            rots.append(f"transform: rotate({rnd.uniform(0, 360):.0f}deg)")
+            amps.append(f"opacity: {rnd.uniform(0.6, 1):.2f}")
+            twins.append(f"opacity: {rnd.choice([0, 0, 0, 0.7, 0.9]):.2f}")
+        css += [steps(f"pos{i}", poss), steps(f"rot{i}", rots), steps(f"amp{i}", amps), steps(f"tw{i}", twins)]
+        css += [f".{nm}{i} {{ animation: {nm}{i} {T * len(spots)}s step-end infinite; animation-delay: {d}s }}"
+                for nm in ("pos", "rot", "amp", "tw")]
+        twin_lag = rnd.uniform(0.35, 0.9)
+        css += drop_css(f"{i}", T) + drop_css(f"{i}b", T)
+        a = rnd.uniform(0, 2 * math.pi)
+        ox, oy = R0 * 0.5 * math.cos(a), R0 * 0.5 * math.sin(a)
+        body.append(
+            f'<g class="pos{i}"><g filter="url(#lake)"><rect x="-62" y="-62" width="124" height="124" fill="none"/>'
+            f'<g class="rot{i}"><g class="amp{i}">'
+            + drop_svg(f"{i}", d, [(1.0, 0.0, 1.0), (0.8, 0.55, 0.55)], 5, 8)
+            + f'</g><g class="tw{i}"><g transform="translate({ox:.1f},{oy:.1f}) scale(.42)">'
+            + drop_svg(f"{i}b", d + twin_lag, [(1.0, 0.0, 1.0)], 3, 9)
+            + "</g></g></g></g></g>")
+    if not body:
+        return "", "", ""
+    style = ("\n    .c, .w { transform-box: fill-box; transform-origin: center }\n    .c, .f { opacity: 0 }\n    "
+             + "\n    ".join(css))
+    layer = ('<!-- ripple:start -->\n<g class="ripples" clip-path="url(#box)">' + "".join(body)
+             + "</g>\n<!-- ripple:end -->\n")
+    return RIPPLE_DEFS, style, layer
+
+
+def card_intro(cfg: dict, today: dt.date | None = None) -> str:
     c, it = cfg["colors"], cfg["intro"]
+    boxes = []  # khung chữ/nút (x, y, w, h), để gợn nước tránh ra
     X, TEXT_X, MAX_PX = 32, 66, WIDTH - 66 - 40
     y = 104  # dòng chào ở y=78, dòng phụ ở y=104
 
@@ -237,6 +382,8 @@ def card_intro(cfg: dict) -> str:
                     + "".join(f'<text x="{TEXT_X}" y="{y + i * 24}" font-size="16" fill="{c["text"]}" fill-opacity=".88">{esc(l)}</text>'
                               for i, l in enumerate(lines))
                     + "</g>")
+        boxes.append((X + 2, y - 18, 23, 22))
+        boxes += [(TEXT_X, y + i * 24 - 17, text_width(l, 16) * 1.08, 21) for i, l in enumerate(lines)]
         y += 24 * len(lines) + 14
         n += 1
     H = y + 18
@@ -246,8 +393,15 @@ def card_intro(cfg: dict) -> str:
     status = it.get("status", "")
     status_w = text_width(status, 11.5, mono=True) + 34
     o_defs, o_style, o_body = orbs(c["orbs"], [(90, H - 20, 170), (WIDTH - 120, 40, 170), (WIDTH - 60, H - 30, 140)], "i")
-    defs = o_defs + f'<clipPath id="box"><rect width="{WIDTH}" height="{H}" rx="16"/></clipPath>'
-    style = o_style + """
+    title_w = text_width(it.get("window_title", "~/about.md"), 11.5, mono=True)
+    boxes += [(WIDTH / 2 - title_w / 2, 11, title_w, 14), (WIDTH - 20 - status_w, 6, status_w, 24),
+              (X, 48, greet_w, 40), (X + greet_w + 8, 50, 38, 37),
+              (X, 96, text_width(it["subtitle"], 13, mono=True), 15)]
+    r_defs = r_style = r_body = ""
+    if it.get("ripple", True):  # gợn nước; đổi chỗ rơi mỗi ngày
+        r_defs, r_style, r_body = ripple_layer(boxes, H, f"ripple-{today or dt.date.today()}")
+    defs = o_defs + f'<clipPath id="box"><rect width="{WIDTH}" height="{H}" rx="16"/></clipPath>' + r_defs
+    style = o_style + r_style + """
     text { font-family: %s }
     .mono { font-family: %s }
     @keyframes type { from { clip-path: inset(0 100%% 0 0) } to { clip-path: inset(0 0 0 0) } }
@@ -264,7 +418,7 @@ def card_intro(cfg: dict) -> str:
     body = f"""
 <rect width="{WIDTH}" height="{H}" rx="16" fill="{c['card']}"/>
 <g clip-path="url(#box)">{o_body}</g>
-<rect x=".5" y=".5" width="{WIDTH - 1}" height="{H - 1}" rx="16" fill="none" stroke="{c['card_border']}"/>
+{r_body}<rect x=".5" y=".5" width="{WIDTH - 1}" height="{H - 1}" rx="16" fill="none" stroke="{c['card_border']}"/>
 <line x1="0" y1="36" x2="{WIDTH}" y2="36" stroke="{c['card_border']}"/>
 <circle cx="22" cy="18" r="5.5" fill="#ff5f57"/><circle cx="40" cy="18" r="5.5" fill="#febc2e"/><circle cx="58" cy="18" r="5.5" fill="#28c840"/>
 <text class="mono" x="{WIDTH / 2}" y="22" text-anchor="middle" font-size="11.5" fill="{c['muted']}">{esc(it.get('window_title', '~/about.md'))}</text>
@@ -687,30 +841,69 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
     def row_of(d, fallback):  # hàng theo thứ trong tuần: Chủ nhật = 0 ... Thứ bảy = 6 (như GitHub)
         return (dt.date.fromisoformat(d["date"]).weekday() + 1) % 7 if d["date"] else fallback
 
-    # Đường con rắn: đi dọc từng cột, cột chẵn đi xuống, cột lẻ đi lên
-    order = []
+    grid = {}  # (cột, hàng) -> ngày
     for wi, week in enumerate(weeks):
-        days = [(row_of(d, i), d) for i, d in enumerate(week)]
-        if wi % 2:
-            days.reverse()
-        order += [(wi, di, d) for di, d in days]
-    pts = [(x0 + wi * STEP + CELL / 2, y0 + di * STEP + CELL / 2) for wi, di, _ in order]
-    dist = [0.0]
-    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
-        dist.append(dist[-1] + math.hypot(bx - ax, by - ay))
+        for i, d in enumerate(week):
+            grid[(wi, row_of(d, i))] = d
+
+    # Đường con rắn: bò ngẫu nhiên. Từ một ô bất kỳ, chọn ngẫu nhiên một trong vài ô có commit
+    # gần nhất chưa ăn, bò tới đó theo đường ngắn nhất (rẽ ngẫu nhiên), lặp tới khi ăn hết.
+    # Mỗi ngày (hoặc khi số commit đổi) rắn đi một đường khác.
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()
+    rnd = random.Random(f"snake-{today}-{contrib['total']}")
+
+    def bfs(a, b):
+        prev, queue = {a: None}, [a]
+        for p in queue:
+            if p == b:
+                break
+            nbrs = [(p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)]
+            rnd.shuffle(nbrs)
+            for q in nbrs:
+                if q in grid and q not in prev:
+                    prev[q] = p
+                    queue.append(q)
+        out = [b]
+        while prev[out[-1]] is not None:
+            out.append(prev[out[-1]])
+        return out[::-1]
+
+    food = {p for p, d in grid.items() if d["count"] > 0}
+    cur = rnd.choice(sorted(grid))
+    route = [cur]
+    if not food:  # không có commit: bò lang thang một lúc
+        for _ in range(150):
+            nxt = [q for q in ((cur[0] + 1, cur[1]), (cur[0] - 1, cur[1]), (cur[0], cur[1] + 1), (cur[0], cur[1] - 1)) if q in grid]
+            cur = rnd.choice(nxt)
+            route.append(cur)
+    cols = max(p[0] for p in grid) + 1
+    while food:
+        if rnd.random() < 0.45:  # rẽ đi lang thang tới một ô ngẫu nhiên trước khi tìm mồi tiếp
+            target = rnd.choice([p for p in grid if abs(p[0] - cur[0]) <= cols // 4])
+        else:
+            near = sorted(food, key=lambda p: abs(p[0] - cur[0]) + abs(p[1] - cur[1]) + rnd.random())[:4]
+            target = rnd.choices(near, weights=[5, 3, 2, 1][:len(near)])[0]
+        for p in bfs(cur, target)[1:]:
+            route.append(p)
+            food.discard(p)
+        cur = target
+
+    pts = [(x0 + wi * STEP + CELL / 2, y0 + di * STEP + CELL / 2) for wi, di in route]
     step_time = cfg.get("snake_step", 0.1)  # số giây rắn bò qua một ô (lớn hơn = chậm hơn)
-    speed = STEP / step_time       # px mỗi giây
-    run = dist[-1] / speed         # thời gian bò hết lưới
-    T = run + 2.5                  # cả vòng lặp, gồm 2.5 giây nghỉ
+    run = (len(route) - 1) * step_time   # thời gian bò hết đường
+    T = run + 2.5                        # cả vòng lặp, gồm 2.5 giây nghỉ
     sx, sy = pts[0]
     path = "M0,0 " + " ".join(f"L{px - sx:.1f},{py - sy:.1f}" for px, py in pts[1:])
+    first_visit = {}
+    for k, p in enumerate(route):
+        first_visit.setdefault(p, k * step_time)
 
     cells = []
-    for (wi, di, d), t in zip(order, dist):
+    for (wi, di), d in sorted(grid.items()):
         x, y = x0 + wi * STEP, y0 + di * STEP
         eat = ""
         if d["count"] > 0:  # ô có commit: bị "ăn" khi rắn đi qua, hiện lại khi vòng mới bắt đầu
-            t_i = t / speed
+            t_i = first_visit[(wi, di)]
             eat = f'<set attributeName="fill" to="{levels[0]}" begin="m.begin+{t_i:.2f}s" dur="{T - t_i:.2f}s"/>'
         tip = f"<title>{d['date']}: {d['count']}</title>" if d["date"] else ""
         cells.append(f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" rx="2" fill="{levels[d["level"]]}" '
@@ -869,7 +1062,7 @@ def main() -> None:
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()  # theo giờ Việt Nam
     DIST.mkdir(exist_ok=True)
     out = {
-        "intro.svg": card_intro(cfg),
+        "intro.svg": card_intro(cfg, today),
         "header.svg": card_header(cfg, load_avatar(cfg)),
         "showcase.svg": card_showcase(cfg),
         "globe.svg": globe_svg(cfg, 280, big=False),

@@ -1,4 +1,4 @@
-"""Chèn GIF cá koi vào intro.svg: sau lớp nền/orb, trước khung viền và chữ.
+"""Chèn GIF cá koi vào intro.svg: sau lớp nền/orb, trước lớp gợn nước (nếu có), khung viền và chữ.
 
 Dùng: python koi_inject.py intro.svg koi.gif out.svg [opacity]
 Chạy lại nhiều lần vẫn an toàn: khối cá cũ (giữa hai dấu koi:start/end) được thay.
@@ -15,6 +15,8 @@ block = ('<!-- koi:start -->\n'
          f'style="image-rendering:pixelated" href="data:image/gif;base64,{data}"/></g>\n'
          '<!-- koi:end -->\n')
 anchor = '<rect x=".5" y=".5" width="799"'
+if "<!-- ripple:start -->" in svg:  # cá bơi dưới mặt nước: đặt trước lớp gợn nước
+    anchor = "<!-- ripple:start -->"
 assert svg.count(anchor) == 1, "không tìm thấy khung viền của intro.svg"
 svg = svg.replace(anchor, block + anchor)
 open(out, "w", encoding="utf-8").write(svg)
