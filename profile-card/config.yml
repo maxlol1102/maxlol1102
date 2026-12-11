@@ -19,10 +19,10 @@ intro:
   koi:                                # cá koi bơi phía sau chữ
     enabled: true
     source: koi/koi.gif               # con koi của git-koi (đổi mỗi ngày); để trống "" = koi vẽ bằng SVG
-    scale: 1                          # cỡ con koi (1 = đúng cỡ git-koi vẽ)
+    scale: 1.3                        # cỡ con koi (1 = đúng cỡ git-koi vẽ)
     opacity: 0.75                     # 0 = trong suốt, 1 = rõ hẳn (cao quá sẽ che chữ)
     seconds: 48                       # số giây bơi hết một vòng (lớn hơn = chậm hơn)
-    tail_swing: 6                     # độ quẫy của đuôi (px)
+    tail_swing: 0                     # lắc thêm ở đuôi (px); 0 = thân chỉ cong theo đường bơi
     beat_seconds: 1.1                 # thời gian một nhịp quẫy đuôi
     body: "#f6f1e7"                   # màu thân (chỉ cho koi vẽ bằng SVG)
     spots: "#ff6a2b"                  # màu đốm (chỉ cho koi vẽ bằng SVG)

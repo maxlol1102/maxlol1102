@@ -270,7 +270,7 @@ def koi_from_gif(path: str) -> tuple[str, int, int]:
 
 
 # Đường bơi của cá: các điểm (x, y theo tỉ lệ chiều cao box) nối thành vòng kín mượt
-KOI_ROUTE = [(110, .62), (250, .34), (450, .52), (640, .30), (735, .62), (560, .86), (330, .78)]
+KOI_ROUTE = [(400, .36), (610, .38), (725, .6), (640, .86), (400, .9), (160, .85), (85, .62), (190, .4)]
 
 
 def loop_path(points: list[tuple[float, float]]) -> str:
@@ -286,39 +286,58 @@ def loop_path(points: list[tuple[float, float]]) -> str:
     return d
 
 
-def koi_body(k: dict) -> tuple[str, str]:
-    """Con koi của git-koi, cắt thành nhiều lát dọc. Mỗi lát lắc lên xuống lệch nhịp nhau, biên độ
-    tăng dần từ đầu tới đuôi: thân cá uốn thành sóng chạy từ đầu ra đuôi như cá thật.
-    Trả về (defs, phần vẽ cá). Ảnh chỉ nhúng một lần trong defs rồi dùng lại bằng <use>."""
+def path_length(d: str) -> float:
+    """Độ dài đường M...C... do loop_path tạo ra (lấy mẫu từng đoạn cong)."""
+    nums = [float(v) for v in d.replace("M", " ").replace("C", " ").replace(",", " ").split()]
+    x, y = nums[0], nums[1]
+    total = 0.0
+    for j in range(2, len(nums), 6):
+        x1, y1, x2, y2, x3, y3 = nums[j:j + 6]
+        px, py = x, y
+        for s in range(1, 41):
+            u = s / 40
+            qx = (1-u)**3*x + 3*(1-u)**2*u*x1 + 3*(1-u)*u*u*x2 + u**3*x3
+            qy = (1-u)**3*y + 3*(1-u)**2*u*y1 + 3*(1-u)*u*u*y2 + u**3*y3
+            total += math.hypot(qx - px, qy - py)
+            px, py = qx, qy
+        x, y = x3, y3
+    return total
+
+
+def koi_swim(k: dict, route: str, seconds: float) -> tuple[str, str]:
+    """Con koi của git-koi bơi theo route, thân cong theo đường bơi như cá thật.
+
+    Con cá được cắt thành nhiều lát dọc. Mỗi lát tự chạy theo đúng route, lát gần đầu đi trước,
+    lát gần đuôi đi sau một khoảng bằng đúng vị trí của nó trên thân. Nhờ vậy ở khúc cua cả thân
+    uốn theo đường cong (như toa tàu). Thêm một sóng lắc nhỏ chạy từ đầu ra đuôi cho giống quẫy.
+    Trả về (defs, phần vẽ). Ảnh chỉ nhúng một lần trong defs, các lát dùng lại bằng <use>."""
     uri, kw, kh = koi_from_gif(k["source"])
     s = k.get("scale", 1)
     w, h = kw * s, kh * s
     x0, y0 = -w / 2, -h / 2
     defs = (f'<image id="koiimg" x="{x0:.1f}" y="{y0:.1f}" width="{w:.1f}" height="{h:.1f}" '
-            f'style="image-rendering:pixelated" href="{uri}"/>')
-    slices = k.get("slices", 14)
-    amp = k.get("tail_swing", 6)          # độ lắc lớn nhất ở đuôi (px)
-    beat = k.get("beat_seconds", 1.1)     # thời gian một nhịp quẫy
-    sw = w / slices
-    body = []
-    for i in range(slices):              # i = 0 là đuôi (bên trái), i lớn là đầu (bên phải)
-        tail = 1 - i / (slices - 1)
-        a = amp * (0.12 + 0.88 * tail ** 1.6)
-        rot = 9 * tail ** 2              # đuôi vừa lắc vừa xoay nhẹ
-        lag = -beat * (i / slices) * 0.9 # đầu đi trước, đuôi theo sau: sóng chạy từ đầu ra đuôi
-        cx = x0 + (i + .5) * sw
-        defs += f'<clipPath id="ks{i}"><rect x="{x0 + i * sw - .6:.1f}" y="{y0 - 20:.1f}" width="{sw + 1.2:.1f}" height="{h + 40:.1f}"/></clipPath>'
-        body.append(
-            f'<g clip-path="url(#ks{i})"><g><use href="#koiimg"/>'
-            f'<animateTransform attributeName="transform" type="translate" values="0 0;0 {a:.1f};0 0;0 {-a:.1f};0 0" '
-            f'dur="{beat}s" begin="{lag:.2f}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.25;.5;.75;1" '
-            f'keySplines=".4 0 .6 1;.4 0 .6 1;.4 0 .6 1;.4 0 .6 1"/>'
-            f'<animateTransform attributeName="transform" type="rotate" additive="sum" values="0 {cx:.1f} 0;{rot:.1f} {cx:.1f} 0;0 {cx:.1f} 0;{-rot:.1f} {cx:.1f} 0;0 {cx:.1f} 0" '
-            f'dur="{beat}s" begin="{lag:.2f}s" repeatCount="indefinite"/></g></g>')
-    # cả con cá lượn nhẹ trái phải theo nhịp bơi
-    sway = (f'<animateTransform attributeName="transform" type="rotate" values="-4;4;-4" dur="{beat * 2}s" '
-            f'repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".4 0 .6 1;.4 0 .6 1"/>')
-    return defs, f'<g>{sway}{"".join(body)}</g>'
+            f'href="{uri}"/>')
+    n = k.get("slices", 24)
+    sw = w / n
+    speed = path_length(route) / seconds          # px mỗi giây, đều trên cả vòng
+    amp = k.get("tail_swing", 0)                  # lắc thêm ở đuôi (px); 0 = chỉ cong theo đường bơi
+    beat = k.get("beat_seconds", 1.1)
+    parts = []
+    for i in range(n):                            # i = 0 là đuôi (trái), i lớn là đầu (phải)
+        cx = x0 + (i + .5) * sw                   # vị trí lát trên thân, đầu ở phía +x
+        lead = cx / speed                          # lát phía đầu đi trước bấy nhiêu giây
+        tail = 1 - i / (n - 1)
+        a = amp * tail ** 1.5
+        lag = -beat * (i / n) * .9
+        defs += (f'<clipPath id="ks{i}"><rect x="{x0 + i * sw - 1:.1f}" y="{y0 - 20:.1f}" '
+                 f'width="{sw + 2:.1f}" height="{h + 40:.1f}"/></clipPath>')
+        wiggle = (f'<animateTransform attributeName="transform" type="translate" values="0 0;0 {a:.1f};0 0;0 {-a:.1f};0 0" '
+                  f'dur="{beat}s" begin="{lag:.2f}s" repeatCount="indefinite"/>') if a > .05 else ""
+        parts.append(
+            f'<g><animateMotion path="{route}" dur="{seconds}s" begin="{-(seconds - lead) % seconds - seconds:.2f}s" '
+            f'rotate="auto" calcMode="paced" repeatCount="indefinite"/>'
+            f'<g transform="translate({-cx:.1f},0)"><g clip-path="url(#ks{i})"><g>{wiggle}<use href="#koiimg"/></g></g></g></g>')
+    return defs, "".join(parts)
 
 
 def card_intro(cfg: dict) -> str:
@@ -345,18 +364,13 @@ def card_intro(cfg: dict) -> str:
     k = it.get("koi") or {}
     if k.get("enabled", True):
         route = loop_path([(x, y * H) for x, y in k.get("route", KOI_ROUTE)])
-        if k.get("source"):  # dùng con koi pixel-art của git-koi, thân uốn lượn
-            koi_defs, fish = koi_body(k)
+        secs = k.get("seconds", 45)
+        if k.get("source"):  # con koi pixel-art của git-koi, thân cong theo đường bơi
+            koi_defs, swim = koi_swim(k, route, secs)
+            koi = f'<g opacity="{k.get("opacity", .5)}">{swim}</g>'
         else:  # con koi vẽ bằng SVG
-            fish = koi_fish(k.get("body", "#f6f1e7"), k.get("spots", "#ff6a2b"))
-        # keyPoints/keySplines: mỗi đoạn tăng tốc rồi lướt chậm lại, như cá quẫy rồi lướt
-        n = 8
-        pts = ";".join(f"{i / n:.3f}" for i in range(n + 1))
-        times = ";".join(f"{i / n:.3f}" for i in range(n + 1))
-        splines = ";".join(["0.3 0 0.4 1"] * n)
-        koi = (f'<g opacity="{k.get("opacity", .5)}"><g>{fish}'
-               f'<animateMotion path="{route}" dur="{k.get("seconds", 45)}s" rotate="auto" repeatCount="indefinite" '
-               f'calcMode="spline" keyPoints="{pts}" keyTimes="{times}" keySplines="{splines}"/></g></g>')
+            koi = (f'<g opacity="{k.get("opacity", .5)}"><g>{koi_fish(k.get("body", "#f6f1e7"), k.get("spots", "#ff6a2b"))}'
+                   f'<animateMotion path="{route}" dur="{secs}s" rotate="auto" calcMode="paced" repeatCount="indefinite"/></g></g>')
     greet = it["greeting"]
     greet_w = text_width(greet, 30) * 0.97
     status = it.get("status", "")
