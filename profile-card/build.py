@@ -673,6 +673,7 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
     legend = "".join(
         f'<rect x="{legend_x + i * STEP}" y="{foot_y - 9}" width="{CELL}" height="{CELL}" rx="2" fill="{col}" '
         f'stroke="#ffffff" stroke-opacity=".05"/>' for i, col in enumerate(levels))
+    footer = cfg.get("contrib_footer", "")
     style = "text { font-family: %s }" % SANS
     body = f"""
 <rect width="0" height="0"><animate id="m" attributeName="x" from="0" to="0" begin="0s;m.end" dur="{T:.2f}s"/></rect>
@@ -682,7 +683,7 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
 {day_labels}
 {''.join(cells)}
 {''.join(snake)}
-<text x="{x0 - 20}" y="{foot_y}" font-size="13" fill="{c['muted']}">{esc(cfg.get('contrib_footer', 'Learn how we count contributions'))}</text>
+{f'<text x="{x0 - 20}" y="{foot_y}" font-size="13" fill="{c["muted"]}">{esc(footer)}</text>' if footer else ''}
 <text x="{legend_x - 8}" y="{foot_y}" text-anchor="end" font-size="13" fill="{c['muted']}">Less</text>{legend}
 <text x="{legend_x + 5 * STEP + 3}" y="{foot_y}" font-size="13" fill="{c['muted']}">More</text>"""
     return svg_doc(WIDTH, H, f"{contrib['total']} contributions in the last year", body, style)
@@ -778,6 +779,14 @@ label{{color:#7d8590;font-size:13px}}</style>
 
 
 def main() -> None:
+    """python build.py            vẽ tất cả
+    python build.py snake      chỉ vẽ lại box commit (nhanh, dùng cho lần chạy mỗi giờ)"""
+    import sys
+    if sys.argv[1:] == ["snake"]:
+        cfg = load_config()
+        (DIST / "snake.svg").write_text(card_snake(cfg, load_contributions(cfg["username"])), encoding="utf-8", newline="\n")
+        print("  snake.svg              đã vẽ lại")
+        return
     cfg = load_config()
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()  # theo giờ Việt Nam
     DIST.mkdir(exist_ok=True)

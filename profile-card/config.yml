@@ -90,7 +90,7 @@ quotes:
   - { text: "Any fool can write code that a computer can understand. Good programmers write code that humans can understand.", author: Martin Fowler }
 
 # ── Box 6: Lưới commit 12 tháng với con rắn ──
-contrib_footer: Learn how we count contributions   # dòng chữ nhỏ cuối box
+contrib_footer: ""            # dòng chữ nhỏ cuối box commit; để trống = không hiện
 snake_step: 0.1               # số giây rắn bò qua một ô (trước là 0.055; lớn hơn = chậm hơn)
 contrib_colors: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"]   # 0 commit → nhiều nhất
 

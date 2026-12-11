@@ -3,7 +3,8 @@ name: Profile card
 
 on:
   schedule:
-    - cron: "5 17 * * *"   # 00:05 giờ Việt Nam: đổi câu nói, cập nhật lưới commit
+    - cron: "5 17 * * *"   # 00:05 giờ Việt Nam: vẽ lại tất cả (đổi câu nói, lưới commit)
+    - cron: "35 * * * *"   # mỗi giờ: chỉ vẽ lại box commit
   workflow_dispatch:
   push:
     branches: [main]
@@ -24,7 +25,11 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           pip install --quiet pyyaml pillow
-          python profile-card/build.py
+          if [ "${{ github.event.schedule }}" = "35 * * * *" ]; then
+            python profile-card/build.py snake
+          else
+            python profile-card/build.py
+          fi
       - name: Commit the cards if they changed
         run: |
           git add profile-card/dist README.md
