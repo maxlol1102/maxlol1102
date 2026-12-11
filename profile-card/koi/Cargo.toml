@@ -1,0 +1,8 @@
+[package]
+name = "koi-swim"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+git-koi = { git = "https://github.com/yalongwastaken/git-koi", rev = "02d95380388fac1075da98cb65953e425116e0be" }
+serde_json = "1"

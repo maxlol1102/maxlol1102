@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["profile-card/**", "!profile-card/dist/**", ".github/workflows/profile-card.yml"]
+    paths: ["profile-card/**", "!profile-card/dist/**", "!profile-card/koi/target/**", ".github/workflows/profile-card.yml"]
 
 permissions:
   contents: write
@@ -30,6 +30,32 @@ jobs:
           else
             python profile-card/build.py
           fi
+      # ---- Cá koi bơi sau chữ trong thẻ giới thiệu (chỉ chạy ở lần vẽ lại hằng ngày) ----
+      - name: Cache the koi tool
+        if: github.event.schedule != '35 * * * *'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            profile-card/koi/target
+          key: koi-${{ hashFiles('profile-card/koi/Cargo.toml', 'profile-card/koi/src/**') }}
+      - name: Draw today's koi into the intro card
+        if: github.event.schedule != '35 * * * *'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cargo build --release --quiet --manifest-path profile-card/koi/Cargo.toml
+          KOI=profile-card/koi/target/release/koi-swim
+          cargo install --quiet --git https://github.com/yalongwastaken/git-koi \
+            --rev 02d95380388fac1075da98cb65953e425116e0be --locked --root "$RUNNER_TEMP/gk"
+          "$RUNNER_TEMP/gk/bin/git-koi" collect "${{ github.repository_owner }}" --output "$RUNNER_TEMP/snapshot.json"
+          # Mỗi ngày (giờ Việt Nam) một màu, xoay vòng 6 màu.
+          BODIES=(white black asagi tea gold platinum)
+          DAY=$(TZ=Asia/Ho_Chi_Minh date +%j)
+          BODY=${BODIES[$(( 10#$DAY % 6 ))]}
+          "$KOI" "$RUNNER_TEMP/snapshot.json" "$RUNNER_TEMP/koi.gif" "$BODY" 800x374 cruise
+          python profile-card/koi/inject.py profile-card/dist/intro.svg "$RUNNER_TEMP/koi.gif" profile-card/dist/intro.svg 0.7
       - name: Commit the cards if they changed
         run: |
           git add profile-card/dist README.md
