@@ -1,6 +1,6 @@
 <!-- cards:start: phần này do profile-card/build.py viết, sửa trong profile-card/config.yml -->
 <p align="center">
-  <a name="intro"><img src="profile-card/dist/intro.svg" alt="Hi there, I&#x27;m Jay" width="100%" /></a>
+  <a name="intro"><img src="profile-card/dist/intro.svg" alt="Hi there, I&#x27;m Vu" width="100%" /></a>
 </p>
 <p align="center">
   <a name="header"><img src="profile-card/dist/header.svg" alt="Nguyen Vu, tech stack" width="100%" /></a>
