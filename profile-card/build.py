@@ -561,20 +561,24 @@ def card_quote(cfg: dict, today: dt.date) -> str:
 # ─────────────────────────── Box 6: lưới commit + con rắn ───────────────────────────
 
 def card_snake(cfg: dict, contrib: dict | None) -> str:
+    """Lịch đóng góp kiểu GitHub (tháng ở trên, Mon/Wed/Fri bên trái, Less/More bên dưới)
+    và con rắn bò qua lưới, "ăn" các ô có commit."""
     c = cfg["colors"]
     levels = cfg["contrib_colors"]
-    H = 214
-    CELL, STEP = 11, 14
+    CELL, STEP = 10, 13                       # cỡ ô và khoảng cách giữa các ô
+    x0, y0 = 72, 92                           # góc trên trái của lưới
+    H = y0 + 7 * STEP + 50                    # chiều cao cả ảnh
     if contrib is None:  # không có dữ liệu: 53 tuần trống
         contrib = {"total": 0, "weeks": [[{"count": 0, "level": 0, "date": ""}] * 7 for _ in range(53)]}
     weeks = contrib["weeks"]
-    x0 = (WIDTH - (len(weeks) * STEP - (STEP - CELL))) / 2
-    y0 = 56
+
+    def row_of(d, fallback):  # hàng theo thứ trong tuần: Chủ nhật = 0 ... Thứ bảy = 6 (như GitHub)
+        return (dt.date.fromisoformat(d["date"]).weekday() + 1) % 7 if d["date"] else fallback
 
     # Đường con rắn: đi dọc từng cột, cột chẵn đi xuống, cột lẻ đi lên
     order = []
     for wi, week in enumerate(weeks):
-        days = list(enumerate(week))
+        days = [(row_of(d, i), d) for i, d in enumerate(week)]
         if wi % 2:
             days.reverse()
         order += [(wi, di, d) for di, d in days]
@@ -595,9 +599,10 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
         eat = ""
         if d["count"] > 0:  # ô có commit: bị "ăn" khi rắn đi qua, hiện lại khi vòng mới bắt đầu
             t_i = t / speed
-            eat = (f'<set attributeName="fill" to="{levels[0]}" begin="m.begin+{t_i:.2f}s" dur="{T - t_i:.2f}s"/>')
+            eat = f'<set attributeName="fill" to="{levels[0]}" begin="m.begin+{t_i:.2f}s" dur="{T - t_i:.2f}s"/>'
         tip = f"<title>{d['date']}: {d['count']}</title>" if d["date"] else ""
-        cells.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{CELL}" height="{CELL}" rx="2" fill="{levels[d["level"]]}">{tip}{eat}</rect>')
+        cells.append(f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" rx="2" fill="{levels[d["level"]]}" '
+                     f'stroke="#ffffff" stroke-opacity=".05">{tip}{eat}</rect>')
 
     snake = []
     for k in range(5):  # đầu rắn + 4 đốt thân
@@ -606,25 +611,42 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
             f'opacity="{1 - k * .16:.2f}"><animateMotion path="{path}" begin="m.begin+{k * step_time:.3f}s" dur="{run:.2f}s" fill="freeze"/></rect>'
         )
 
-    bar_w = 140
-    legend_x = WIDTH - 24 - (5 * 14 + 70)
+    # Tên tháng: đặt ở cột đầu tiên của mỗi tháng, bỏ nhãn nếu sát nhãn trước (giống GitHub)
+    months, last_col, last_month = [], -9, None
+    for wi, week in enumerate(weeks):
+        first = next((d["date"] for d in week if d["date"]), "")
+        if not first:
+            continue
+        m = dt.date.fromisoformat(first).month
+        if m != last_month:
+            if wi - last_col >= 3:
+                months.append((wi, dt.date(2000, m, 1).strftime("%b")))
+                last_col = wi
+            last_month = m
+    month_labels = "".join(
+        f'<text x="{x0 + wi * STEP}" y="{y0 - 10}" font-size="12" fill="{c["text"]}">{name}</text>' for wi, name in months)
+    day_labels = "".join(
+        f'<text x="{x0 - 46}" y="{y0 + r * STEP + 9}" font-size="12" fill="{c["text"]}">{name}</text>'
+        for r, name in ((1, "Mon"), (3, "Wed"), (5, "Fri")))
+
+    grid_right = x0 + len(weeks) * STEP - (STEP - CELL)
+    foot_y = y0 + 7 * STEP + 26
+    legend_x = grid_right - (5 * STEP) - 34
     legend = "".join(
-        f'<rect x="{legend_x + 34 + i * 14}" y="{H - 40}" width="{CELL}" height="{CELL}" rx="2" fill="{col}"/>'
-        for i, col in enumerate(levels)
-    )
-    style = """
-    text { font-family: %s }""" % MONO
+        f'<rect x="{legend_x + i * STEP}" y="{foot_y - 9}" width="{CELL}" height="{CELL}" rx="2" fill="{col}" '
+        f'stroke="#ffffff" stroke-opacity=".05"/>' for i, col in enumerate(levels))
+    style = "text { font-family: %s }" % SANS
     body = f"""
-<rect x=".5" y=".5" width="{WIDTH - 1}" height="{H - 1}" rx="10" fill="{c['card']}" stroke="{c['card_border']}"/>
 <rect width="0" height="0"><animate id="m" attributeName="x" from="0" to="0" begin="0s;m.end" dur="{T:.2f}s"/></rect>
-<text x="24" y="34" font-size="10" letter-spacing="3" fill="{c['muted']}">[ {esc(cfg['contrib_title'])} ]</text>
+<rect x=".5" y=".5" width="{WIDTH - 1}" height="{H - 1}" rx="10" fill="{c['card']}" stroke="#3d444d"/>
+<text x="24" y="38" font-size="19" fill="{c['text']}">{contrib['total']:,} contributions in the last year</text>
+{month_labels}
+{day_labels}
 {''.join(cells)}
 {''.join(snake)}
-<rect x="24" y="{H - 40}" width="{bar_w}" height="8" rx="2" fill="{levels[1]}" opacity=".5"/>
-<rect x="24" y="{H - 40}" width="0" height="8" rx="2" fill="{levels[3]}"><animate attributeName="width" from="0" to="{bar_w}" begin="m.begin" dur="{run:.2f}s" fill="freeze"/></rect>
-<text x="{24 + bar_w + 12}" y="{H - 32}" font-size="11" fill="{c['muted']}">{contrib['total']:,} contributions in the last year</text>
-<text x="{legend_x}" y="{H - 31}" font-size="10" fill="{c['muted']}">Less</text>{legend}
-<text x="{legend_x + 34 + 5 * 14 + 4}" y="{H - 31}" font-size="10" fill="{c['muted']}">More</text>"""
+<text x="{x0 - 20}" y="{foot_y}" font-size="13" fill="{c['muted']}">{esc(cfg.get('contrib_footer', 'Learn how we count contributions'))}</text>
+<text x="{legend_x - 8}" y="{foot_y}" text-anchor="end" font-size="13" fill="{c['muted']}">Less</text>{legend}
+<text x="{legend_x + 5 * STEP + 3}" y="{foot_y}" font-size="13" fill="{c['muted']}">More</text>"""
     return svg_doc(WIDTH, H, f"{contrib['total']} contributions in the last year", body, style)
 
 
