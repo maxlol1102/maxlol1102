@@ -12,6 +12,19 @@ avatar_width: 300             # bề rộng thẻ ảnh (mặc định 260)
 header_height: 320            # chiều cao box đầu tiên (mặc định 260)
 avatar_position: xMidYMax     # phần ảnh được giữ khi cắt: xMid + YMin (trên) | YMid (giữa) | YMax (dưới)
 
+# ── Box giới thiệu (đầu trang) ──
+intro:
+  window_title: ~/jay/about.md
+  status: open to freelance           # nhãn xanh nhấp nháy góc trên phải; để trống "" = ẩn
+  greeting: Hi there, I'm Jay
+  subtitle: M.S. Computer Science · University of Wisconsin–Whitewater · based in Vietnam
+  bio:
+    - { icon: "🎓", text: "I earned my M.S. in Computer Science from the University of Wisconsin–Whitewater." }
+    - { icon: "💼", text: "Now I'm working in Vietnam, building AI-powered tools, web apps and 3D web experiences." }
+    - { icon: "🤝", text: "I'm open to freelance work in web apps, data and AI, test automation and 3D web, so feel free to reach out." }
+    - { icon: "🧠", text: "I'm interested in AI modeling, LLM agents and turning data into better decisions." }
+    - { icon: "🥊", text: "Outside of work, I'm an amateur boxer." }
+
 # Màu dùng chung (mã hex)
 colors:
   card: "#0b0b12"             # nền các box

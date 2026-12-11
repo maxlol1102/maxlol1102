@@ -207,6 +207,80 @@ def load_contributions(login: str) -> dict | None:
     return {"total": cal["totalContributions"], "weeks": weeks}
 
 
+# ─────────────────────────── Box 0: giới thiệu (kiểu cửa sổ terminal) ───────────────────────────
+
+def wrap_px(text: str, size: float, max_px: float) -> list[str]:
+    """Ngắt dòng theo bề rộng chữ ước lượng (px)."""
+    lines, cur = [], ""
+    for word in text.split():
+        trial = f"{cur} {word}".strip()
+        if cur and text_width(trial, size) > max_px:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = trial
+    return lines + [cur] if cur else lines
+
+
+def card_intro(cfg: dict) -> str:
+    c, it = cfg["colors"], cfg["intro"]
+    X, TEXT_X, MAX_PX = 32, 66, WIDTH - 66 - 40
+    y = 104  # dòng chào ở y=78, dòng phụ ở y=104
+
+    rows, n = [], 0
+    y += 50
+    for item in it["bio"]:
+        lines = wrap_px(item["text"], 16, MAX_PX)
+        delay = 1.6 + n * 0.25
+        rows.append(f'<g class="row" style="animation-delay:{delay:.2f}s">'
+                    f'<text x="{X + 2}" y="{y}" font-size="17">{esc(item["icon"])}</text>'
+                    + "".join(f'<text x="{TEXT_X}" y="{y + i * 24}" font-size="16" fill="{c["text"]}" fill-opacity=".88">{esc(l)}</text>'
+                              for i, l in enumerate(lines))
+                    + "</g>")
+        y += 24 * len(lines) + 14
+        n += 1
+    H = y + 18
+
+    greet = it["greeting"]
+    greet_w = text_width(greet, 30) * 0.97
+    status = it.get("status", "")
+    status_w = text_width(status, 11.5, mono=True) + 34
+    o_defs, o_style, o_body = orbs(c["orbs"], [(90, H - 20, 170), (WIDTH - 120, 40, 170), (WIDTH - 60, H - 30, 140)], "i")
+    defs = o_defs + f'<clipPath id="box"><rect width="{WIDTH}" height="{H}" rx="16"/></clipPath>'
+    style = o_style + """
+    text { font-family: %s }
+    .mono { font-family: %s }
+    @keyframes type { from { clip-path: inset(0 100%% 0 0) } to { clip-path: inset(0 0 0 0) } }
+    .typed { animation: type 1.2s steps(%d) .3s both }
+    @keyframes blink { 50%% { opacity: 0 } }
+    .cursor { animation: blink 1s steps(1) infinite }
+    @keyframes wave { 0%%,60%%,100%% { transform: rotate(0) } 10%%,30%% { transform: rotate(14deg) } 20%%,40%% { transform: rotate(-8deg) } }
+    .wave { transform-box: fill-box; transform-origin: 70%% 80%%; animation: wave 2.5s ease-in-out infinite 1.5s }
+    @keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+    .row, .sub { opacity: 0; animation: rise .6s ease-out forwards }
+    @keyframes pulse { 0%%,100%% { opacity: 1 } 50%% { opacity: .35 } }
+    .live { animation: pulse 1.6s ease-in-out infinite }""" % (SANS, MONO, len(greet))
+
+    body = f"""
+<rect width="{WIDTH}" height="{H}" rx="16" fill="{c['card']}"/>
+<g clip-path="url(#box)">{o_body}</g>
+<rect x=".5" y=".5" width="{WIDTH - 1}" height="{H - 1}" rx="16" fill="none" stroke="{c['card_border']}"/>
+<line x1="0" y1="36" x2="{WIDTH}" y2="36" stroke="{c['card_border']}"/>
+<circle cx="22" cy="18" r="5.5" fill="#ff5f57"/><circle cx="40" cy="18" r="5.5" fill="#febc2e"/><circle cx="58" cy="18" r="5.5" fill="#28c840"/>
+<text class="mono" x="{WIDTH / 2}" y="22" text-anchor="middle" font-size="11.5" fill="{c['muted']}">{esc(it.get('window_title', '~/about.md'))}</text>
+<g transform="translate({WIDTH - 20 - status_w},8)">
+  <rect width="{status_w}" height="20" rx="10" fill="{c['accent']}" fill-opacity=".12" stroke="{c['accent']}" stroke-opacity=".4"/>
+  <circle class="live" cx="12" cy="10" r="3.5" fill="{c['accent']}"/>
+  <text class="mono" x="22" y="14" font-size="11.5" fill="{c['accent']}">{esc(status)}</text>
+</g>
+<text class="typed" x="{X}" y="80" font-size="30" font-weight="700" fill="#ffffff">{esc(greet)}</text>
+<text class="wave" x="{X + greet_w + 8}" y="80" font-size="28">👋</text>
+<text class="mono sub" style="animation-delay:1.2s" x="{X}" y="108" font-size="13" fill="{c['muted']}">{esc(it['subtitle'])}</text>
+<line x1="{X}" y1="126" x2="{WIDTH - X}" y2="126" stroke="#ffffff" stroke-opacity=".07"/>
+{''.join(rows)}"""
+    return svg_doc(WIDTH, H, f"{greet} {it['subtitle']}", body, style, defs)
+
+
 # ─────────────────────────── Box 1: ảnh đại diện + tech stack ───────────────────────────
 
 def card_header(cfg: dict, avatar: str) -> str:
@@ -735,7 +809,11 @@ def readme_block(cfg: dict, base: str = "profile-card/dist/") -> str:
         row = zoomable(wrap_link(img("globe.svg", "Earth globe", ' width="32%"'), "", "globe")
                        + wrap_link(img("quote.svg", "Developer quote of the day", ' width="61%"'), "", "quote"),
                        z["globe"], "globe", z.get("globe_width", "80%"))
-    return f"""{header}
+    intro = wrap_link(img("intro.svg", cfg["intro"]["greeting"], ' width="100%"'), k.get("intro", ""), "intro")
+    return f"""<p align="center">
+  {intro}
+</p>
+{header}
 <p align="center">
   {wrap_link(img("showcase.svg", " ".join(cfg["showcase"]["title"]), ' width="100%"'), k.get("showcase", ""), "showcase")}
 </p>
@@ -791,6 +869,7 @@ def main() -> None:
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()  # theo giờ Việt Nam
     DIST.mkdir(exist_ok=True)
     out = {
+        "intro.svg": card_intro(cfg),
         "header.svg": card_header(cfg, load_avatar(cfg)),
         "showcase.svg": card_showcase(cfg),
         "globe.svg": globe_svg(cfg, 280, big=False),

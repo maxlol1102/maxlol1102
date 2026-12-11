@@ -1,22 +1,7 @@
-![greetings](https://user-images.githubusercontent.com/73187712/208087134-27c9c64d-1fed-483d-b2e7-9d6f1cd41fe3.gif)
-
-### <div align="center">Hi there, I'm Jay <img src="https://iam-weijie.github.io/wave/hand-emoji.svg" alt="Animated Emoji" width="50" height="45"></div>
-
-<div align="center">M.S. graduate of the University of Wisconsin–Whitewater · based in Vietnam</div>
-
-<br />
-🎓 I earned my M.S. in Computer Science from the University of Wisconsin–Whitewater.
-
-💼 Now I'm working in Vietnam, building AI-powered tools, web apps and 3D web experiences.
-
-🤝 I'm open to freelance work in web apps, data and AI, test automation and 3D web, so feel free to reach out.
-
-🧠 I'm interested in AI modeling, LLM agents and turning data into better decisions.
-
-🥊 Outside of work, I'm an amateur boxer.
-#
-
 <!-- cards:start: phần này do profile-card/build.py viết, sửa trong profile-card/config.yml -->
+<p align="center">
+  <a name="intro"><img src="profile-card/dist/intro.svg" alt="Hi there, I&#x27;m Jay" width="100%" /></a>
+</p>
 <p align="center">
   <a name="header"><img src="profile-card/dist/header.svg" alt="Nguyen Vu, tech stack" width="100%" /></a>
 </p>
