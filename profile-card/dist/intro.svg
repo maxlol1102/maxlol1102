@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="800" height="410" viewBox="0 0 800 410" role="img">
-<title>Hi there, I&#x27;m Vu. I go by Jay. M.S. Computer Science · University of Wisconsin–Whitewater · based in Vietnam</title>
+<title>Hi there, I&#x27;m Vu. M.S. Computer Science · University of Wisconsin–Whitewater · based in Vietnam</title>
 <defs><radialGradient id="ig0"><stop offset="0" stop-color="#6cc382" stop-opacity=".45"/><stop offset="1" stop-color="#6cc382" stop-opacity="0"/></radialGradient><radialGradient id="ig1"><stop offset="0" stop-color="#e66473" stop-opacity=".45"/><stop offset="1" stop-color="#e66473" stop-opacity="0"/></radialGradient><radialGradient id="ig2"><stop offset="0" stop-color="#50a0dc" stop-opacity=".45"/><stop offset="1" stop-color="#50a0dc" stop-opacity="0"/></radialGradient><clipPath id="box"><rect width="800" height="410" rx="16"/></clipPath></defs>
 <style>
     @keyframes drift1 { 0%,100% { transform: translate(0,0); opacity:.55 } 50% { transform: translate(22px,-16px); opacity:.85 } }
