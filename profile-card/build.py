@@ -222,126 +222,6 @@ def wrap_px(text: str, size: float, max_px: float) -> list[str]:
     return lines + [cur] if cur else lines
 
 
-def koi_fish(color_body="#f6f1e7", color_spot="#ff6a2b") -> str:
-    """Một con cá koi vẽ bằng SVG, đầu quay sang phải (+x), dài khoảng 80px.
-    Đuôi quẫy và vây vẫy bằng animateTransform."""
-    wiggle = lambda deg, cx, cy, dur: (f'<animateTransform attributeName="transform" type="rotate" '
-                                       f'values="{-deg} {cx} {cy};{deg} {cx} {cy};{-deg} {cx} {cy}" dur="{dur}s" repeatCount="indefinite"/>')
-    return f"""
-<g class="koi-shadow" transform="translate(4,7)" opacity=".35">
-  <path d="M36,0 C32,-11 10,-14 -8,-10 C-22,-6 -30,-3 -36,0 C-30,3 -22,6 -8,10 C10,14 32,11 36,0Z" fill="#000"/>
-</g>
-<g>{wiggle(20, -34, 0, .8)}
-  <path d="M-34,0 C-42,-5 -54,-16 -62,-14 C-57,-5 -57,5 -62,14 C-54,16 -42,5 -34,0Z" fill="{color_body}" fill-opacity=".85"/>
-  <path d="M-48,-9 C-54,-13 -60,-14 -62,-14 C-59,-8 -58,-4 -58,0 C-55,-3 -51,-6 -48,-9Z" fill="{color_spot}" fill-opacity=".8"/>
-</g>
-<g>{wiggle(14, 14, -8, .9)}<path d="M14,-8 C8,-22 -2,-25 -5,-19 C2,-16 8,-12 14,-8Z" fill="{color_body}" fill-opacity=".8"/></g>
-<g>{wiggle(14, 14, 8, .9)}<path d="M14,8 C8,22 -2,25 -5,19 C2,16 8,12 14,8Z" fill="{color_body}" fill-opacity=".8"/></g>
-<path d="M36,0 C32,-11 10,-14 -8,-10 C-22,-6 -30,-3 -36,0 C-30,3 -22,6 -8,10 C10,14 32,11 36,0Z" fill="{color_body}"/>
-<ellipse cx="14" cy="-3" rx="10" ry="6.5" fill="{color_spot}"/>
-<ellipse cx="-8" cy="3" rx="8" ry="4.5" fill="{color_spot}"/>
-<ellipse cx="29" cy="0" rx="4.5" ry="3.5" fill="{color_spot}"/>
-<circle cx="30" cy="-5" r="1.4" fill="#1b1b1b"/><circle cx="30" cy="5" r="1.4" fill="#1b1b1b"/>"""
-
-
-def koi_from_gif(path: str, flip: bool = True) -> tuple[str, int, int]:
-    """Lấy con koi pixel-art từ GIF của git-koi (koi/koi.gif): cắt sát con cá, đổi nền đen
-    thành trong suốt, lưu thành WebP động. Trả về (data URI, rộng, cao)."""
-    from io import BytesIO
-    from PIL import Image, ImageSequence
-    im = Image.open(BytesIO(asset(path)))
-    frames, durations, box = [], [], None
-    for f in ImageSequence.Iterator(im):
-        rgba = f.convert("RGBA")
-        if flip:  # trong GIF git-koi đầu cá quay sang trái; lật lại cho đầu quay sang phải (+x = hướng bơi)
-            rgba = rgba.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-        # điểm đen tuyền (0,0,0) là nước, cho trong suốt
-        rgba.putdata([(r, g, b, 0) if r == g == b == 0 else (r, g, b, 255) for r, g, b, _ in rgba.getdata()])
-        frames.append(rgba)
-        durations.append(f.info.get("duration", 70))
-        bb = rgba.getbbox()
-        if bb:
-            box = bb if box is None else (min(box[0], bb[0]), min(box[1], bb[1]), max(box[2], bb[2]), max(box[3], bb[3]))
-    pad = 4
-    box = (max(0, box[0] - pad), max(0, box[1] - pad), min(im.width, box[2] + pad), min(im.height, box[3] + pad))
-    frames = [f.crop(box) for f in frames]
-    buf = BytesIO()
-    frames[0].save(buf, "WEBP", save_all=True, append_images=frames[1:], duration=durations, loop=0,
-                   lossless=True, method=6)
-    return data_uri(buf.getvalue(), "image/webp"), box[2] - box[0], box[3] - box[1]
-
-
-# Đường bơi của cá: các điểm (x, y theo tỉ lệ chiều cao box) nối thành vòng kín mượt
-KOI_ROUTE = [(400, .36), (610, .38), (725, .6), (640, .86), (400, .9), (160, .85), (85, .62), (190, .4)]
-
-
-def loop_path(points: list[tuple[float, float]]) -> str:
-    """Nối các điểm thành một vòng khép kín mượt (spline Catmull-Rom). Điểm cuối trùng điểm đầu
-    và hướng đi cũng trùng, nên cá bơi hết vòng là nối tiếp vòng mới, không bị giật hay quay ngoắt."""
-    n = len(points)
-    d = f"M{points[0][0]:.1f},{points[0][1]:.1f}"
-    for i in range(n):
-        p0, p1, p2, p3 = points[i - 1], points[i], points[(i + 1) % n], points[(i + 2) % n]
-        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
-        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
-        d += f" C{c1[0]:.1f},{c1[1]:.1f} {c2[0]:.1f},{c2[1]:.1f} {p2[0]:.1f},{p2[1]:.1f}"
-    return d
-
-
-def path_length(d: str) -> float:
-    """Độ dài đường M...C... do loop_path tạo ra (lấy mẫu từng đoạn cong)."""
-    nums = [float(v) for v in d.replace("M", " ").replace("C", " ").replace(",", " ").split()]
-    x, y = nums[0], nums[1]
-    total = 0.0
-    for j in range(2, len(nums), 6):
-        x1, y1, x2, y2, x3, y3 = nums[j:j + 6]
-        px, py = x, y
-        for s in range(1, 41):
-            u = s / 40
-            qx = (1-u)**3*x + 3*(1-u)**2*u*x1 + 3*(1-u)*u*u*x2 + u**3*x3
-            qy = (1-u)**3*y + 3*(1-u)**2*u*y1 + 3*(1-u)*u*u*y2 + u**3*y3
-            total += math.hypot(qx - px, qy - py)
-            px, py = qx, qy
-        x, y = x3, y3
-    return total
-
-
-def koi_swim(k: dict, route: str, seconds: float) -> tuple[str, str]:
-    """Con koi của git-koi bơi theo route, thân cong theo đường bơi như cá thật.
-
-    Con cá được cắt thành nhiều lát dọc. Mỗi lát tự chạy theo đúng route, lát gần đầu đi trước,
-    lát gần đuôi đi sau một khoảng bằng đúng vị trí của nó trên thân. Nhờ vậy ở khúc cua cả thân
-    uốn theo đường cong (như toa tàu). Thêm một sóng lắc nhỏ chạy từ đầu ra đuôi cho giống quẫy.
-    Trả về (defs, phần vẽ). Ảnh chỉ nhúng một lần trong defs, các lát dùng lại bằng <use>."""
-    uri, kw, kh = koi_from_gif(k["source"], k.get("flip", True))
-    s = k.get("scale", 1)
-    w, h = kw * s, kh * s
-    x0, y0 = -w / 2, -h / 2
-    defs = (f'<image id="koiimg" x="{x0:.1f}" y="{y0:.1f}" width="{w:.1f}" height="{h:.1f}" '
-            f'href="{uri}"/>')
-    n = k.get("slices", 24)
-    sw = w / n
-    speed = path_length(route) / seconds          # px mỗi giây, đều trên cả vòng
-    amp = k.get("tail_swing", 0)                  # lắc thêm ở đuôi (px); 0 = chỉ cong theo đường bơi
-    beat = k.get("beat_seconds", 1.1)
-    parts = []
-    for i in range(n):                            # i = 0 là đuôi (trái), i lớn là đầu (phải)
-        cx = x0 + (i + .5) * sw                   # vị trí lát trên thân, đầu ở phía +x
-        lead = cx / speed                          # lát phía đầu đi trước bấy nhiêu giây
-        tail = 1 - i / (n - 1)
-        a = amp * tail ** 1.5
-        lag = -beat * (i / n) * .9
-        defs += (f'<clipPath id="ks{i}"><rect x="{x0 + i * sw - 1:.1f}" y="{y0 - 20:.1f}" '
-                 f'width="{sw + 2:.1f}" height="{h + 40:.1f}"/></clipPath>')
-        wiggle = (f'<animateTransform attributeName="transform" type="translate" values="0 0;0 {a:.1f};0 0;0 {-a:.1f};0 0" '
-                  f'dur="{beat}s" begin="{lag:.2f}s" repeatCount="indefinite"/>') if a > .05 else ""
-        parts.append(
-            f'<g><animateMotion path="{route}" dur="{seconds}s" begin="{-(seconds - lead) % seconds - seconds:.2f}s" '
-            f'rotate="auto" calcMode="paced" repeatCount="indefinite"/>'
-            f'<g transform="translate({-cx:.1f},0)"><g clip-path="url(#ks{i})"><g>{wiggle}<use href="#koiimg"/></g></g></g></g>')
-    return defs, "".join(parts)
-
-
 def card_intro(cfg: dict) -> str:
     c, it = cfg["colors"], cfg["intro"]
     X, TEXT_X, MAX_PX = 32, 66, WIDTH - 66 - 40
@@ -361,24 +241,12 @@ def card_intro(cfg: dict) -> str:
         n += 1
     H = y + 18
 
-    # Cá koi bơi một vòng khép kín phía sau chữ (mục intro.koi trong config)
-    koi, koi_defs = "", ""
-    k = it.get("koi") or {}
-    if k.get("enabled", True):
-        route = loop_path([(x, y * H) for x, y in k.get("route", KOI_ROUTE)])
-        secs = k.get("seconds", 45)
-        if k.get("source"):  # con koi pixel-art của git-koi, thân cong theo đường bơi
-            koi_defs, swim = koi_swim(k, route, secs)
-            koi = f'<g opacity="{k.get("opacity", .5)}">{swim}</g>'
-        else:  # con koi vẽ bằng SVG
-            koi = (f'<g opacity="{k.get("opacity", .5)}"><g>{koi_fish(k.get("body", "#f6f1e7"), k.get("spots", "#ff6a2b"))}'
-                   f'<animateMotion path="{route}" dur="{secs}s" rotate="auto" calcMode="paced" repeatCount="indefinite"/></g></g>')
     greet = it["greeting"]
     greet_w = text_width(greet, 30) * 0.97
     status = it.get("status", "")
     status_w = text_width(status, 11.5, mono=True) + 34
     o_defs, o_style, o_body = orbs(c["orbs"], [(90, H - 20, 170), (WIDTH - 120, 40, 170), (WIDTH - 60, H - 30, 140)], "i")
-    defs = o_defs + koi_defs + f'<clipPath id="box"><rect width="{WIDTH}" height="{H}" rx="16"/></clipPath>'
+    defs = o_defs + f'<clipPath id="box"><rect width="{WIDTH}" height="{H}" rx="16"/></clipPath>'
     style = o_style + """
     text { font-family: %s }
     .mono { font-family: %s }
@@ -395,7 +263,7 @@ def card_intro(cfg: dict) -> str:
 
     body = f"""
 <rect width="{WIDTH}" height="{H}" rx="16" fill="{c['card']}"/>
-<g clip-path="url(#box)">{o_body}{koi}</g>
+<g clip-path="url(#box)">{o_body}</g>
 <rect x=".5" y=".5" width="{WIDTH - 1}" height="{H - 1}" rx="16" fill="none" stroke="{c['card_border']}"/>
 <line x1="0" y1="36" x2="{WIDTH}" y2="36" stroke="{c['card_border']}"/>
 <circle cx="22" cy="18" r="5.5" fill="#ff5f57"/><circle cx="40" cy="18" r="5.5" fill="#febc2e"/><circle cx="58" cy="18" r="5.5" fill="#28c840"/>
