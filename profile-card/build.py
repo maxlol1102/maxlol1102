@@ -447,6 +447,38 @@ def _lines_to_path(lines, lon0, lat0, R, cx, cy, tol):
     return "".join(parts) or "M0 0"
 
 
+def _simplify(rings, min_deg):
+    """Bỏ điểm bờ biển cách điểm trước dưới min_deg độ (tính trên kinh/vĩ độ), bỏ đảo quá nhỏ."""
+    out = []
+    for ring in rings:
+        kept = [ring[0]]
+        for lon, lat in ring[1:]:
+            if abs(lon - kept[-1][0]) + abs(lat - kept[-1][1]) >= min_deg:
+                kept.append((lon, lat))
+        if len(kept) >= 4:
+            out.append(kept)
+    return out
+
+
+def _fixed_path(lines, lon0, lat0, R, cx, cy):
+    """Như _lines_to_path nhưng giữ ĐÚNG số điểm ở mọi khung hình: điểm khuất phía sau được
+    kéo ra mép quả cầu (nằm dưới vành ngoài nên không thấy). Nhờ số điểm không đổi, trình duyệt
+    tự nội suy giữa các khung hình, quả cầu xoay liên tục thay vì nhảy từng bước."""
+    parts = []
+    for line in lines:
+        pts = []
+        for lon, lat in line:
+            x, y, vis = _project(lon, lat, lon0, lat0, R, cx, cy)
+            if not vis:
+                dx, dy = x - cx, y - cy
+                k = R / (math.hypot(dx, dy) or 1)
+                x, y = cx + dx * k, cy + dy * k
+            pts.append((round(x), round(y)))
+        parts.append(f"M{pts[0][0]} {pts[0][1]}l" + " ".join(
+            f"{bx - ax} {by - ay}" for (ax, ay), (bx, by) in zip(pts, pts[1:])))
+    return "".join(parts)
+
+
 def _graticule(step=30):
     lines = [[(lon, lat) for lat in range(-90, 91, 5)] for lon in range(-180, 180, step)]
     lines += [[(lon, lat) for lon in range(-180, 181, 5)] for lat in range(-60, 61, step)]
@@ -466,17 +498,22 @@ def globe_svg(cfg: dict, size: int, big: bool) -> str:
     tol = 2.6 if big else 2.4                      # bỏ điểm cách nhau dưới bấy nhiêu px
     home_lon, home_lat = g.get("home", [106, 16])  # chấm nhấp nháy (mặc định: Việt Nam)
 
+    land = _simplify(land, g.get("detail_deg", 1.6))   # nhỏ hơn = bờ biển chi tiết hơn, file nặng hơn
+    meridians = [[(lon, lat) for lat in range(-90, 91, 10)] for lon in range(-180, 180, 30)]
+    parallels = _graticule()[len(range(-180, 180, 30)):]  # vĩ tuyến không đổi khi xoay
+
     grid_d, land_d, hx, hy, hv = [], [], [], [], []
-    for i in range(frames):
+    for i in range(frames + 1):  # thêm khung cuối = khung đầu để vòng lặp nối liền
         lon0 = home_lon - 180 + 360 * i / frames  # bắt đầu từ phía sau, xoay về Việt Nam
-        grid_d.append(_lines_to_path(_graticule(), lon0, lat0, R, cx, cy, tol * 2))
-        land_d.append(_lines_to_path(land, lon0, lat0, R, cx, cy, tol))
+        grid_d.append(_fixed_path(meridians, lon0, lat0, R, cx, cy))
+        land_d.append(_fixed_path(land, lon0, lat0, R, cx, cy))
         x, y, vis = _project(home_lon, home_lat, lon0, lat0, R, cx, cy)
         hx.append(f"{x:.1f}"); hy.append(f"{y:.1f}"); hv.append("1" if vis else "0")
+    para_d = _lines_to_path(parallels, home_lon, lat0, R, cx, cy, tol * 2)
 
-    def anim(attr, values):
+    def anim(attr, values, mode="linear"):
         return (f'<animate attributeName="{attr}" values="{";".join(values)}" dur="{T}s" '
-                f'calcMode="discrete" repeatCount="indefinite"/>')
+                f'calcMode="{mode}" repeatCount="indefinite"/>')
 
     defs = (
         f'<linearGradient id="gbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161b22"/><stop offset="1" stop-color="#0d1117"/></linearGradient>'
@@ -497,13 +534,14 @@ def globe_svg(cfg: dict, size: int, big: bool) -> str:
 {title}
 <circle cx="{cx}" cy="{cy}" r="{R * 1.18:.1f}" fill="url(#halo)"/>
 <circle cx="{cx}" cy="{cy}" r="{R:.1f}" fill="url(#core)"/>
+<path fill="none" stroke="{col}" stroke-opacity=".22" stroke-width="{sw * .8}" d="{para_d}"/>
 <path fill="none" stroke="{col}" stroke-opacity=".22" stroke-width="{sw * .8}" d="{grid_d[0]}">{anim("d", grid_d)}</path>
 <path fill="none" stroke="{col}" stroke-opacity=".9" stroke-width="{sw}" stroke-linejoin="round" d="{land_d[0]}">{anim("d", land_d)}</path>
 <circle cx="{cx}" cy="{cy}" r="{R:.1f}" fill="none" stroke="{col}" stroke-opacity=".75" stroke-width="{sw * 1.4}"/>
 <ellipse cx="{cx}" cy="{cy}" rx="{ring_rx:.1f}" ry="{R * .28:.1f}" fill="none" stroke="{col}" stroke-opacity=".3" stroke-dasharray="3 6" transform="rotate(-16 {cx} {cy})"/>
 <g transform="rotate(-16 {cx} {cy})"><circle r="{3 if not big else 5}" fill="{col}"><animateMotion dur="9s" repeatCount="indefinite"
   path="M{cx - ring_rx:.1f},{cy} a{ring_rx:.1f},{R * .28:.1f} 0 1,0 {2 * ring_rx:.1f},0 a{ring_rx:.1f},{R * .28:.1f} 0 1,0 {-2 * ring_rx:.1f},0"/></circle></g>
-<g opacity="0">{anim("opacity", hv)}
+<g opacity="0">{anim("opacity", hv, "discrete")}
   <circle class="ping" cx="{hx[0]}" cy="{hy[0]}" r="3" fill="none" stroke="{c['accent']}" stroke-width="1.5">{anim("cx", hx)}{anim("cy", hy)}</circle>
   <circle cx="{hx[0]}" cy="{hy[0]}" r="{3 if not big else 4}" fill="{c['accent']}">{anim("cx", hx)}{anim("cy", hy)}</circle>
 </g>
@@ -747,7 +785,6 @@ def main() -> None:
         "header.svg": card_header(cfg, load_avatar(cfg)),
         "showcase.svg": card_showcase(cfg),
         "globe.svg": globe_svg(cfg, 280, big=False),
-        "globe-big.svg": globe_svg(cfg, 640, big=True),
         "quote.svg": card_quote(cfg, today),
         "snake.svg": card_snake(cfg, load_contributions(cfg["username"])),
         "preview.html": preview_html(cfg),

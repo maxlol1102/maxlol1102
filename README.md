@@ -17,10 +17,9 @@
 #
 
 <!-- cards:start: phần này do profile-card/build.py viết, sửa trong profile-card/config.yml -->
-<details>
-<summary><a name="header"><img src="profile-card/dist/header.svg" alt="Nguyen Vu, tech stack" width="100%" /></a></summary>
-<p align="center"><a name="header-big"><img src="Images/avatar.jpg" alt="header" width="45%" /></a></p>
-</details>
+<p align="center">
+  <a name="header"><img src="profile-card/dist/header.svg" alt="Nguyen Vu, tech stack" width="100%" /></a>
+</p>
 <p align="center">
   <a name="showcase"><img src="profile-card/dist/showcase.svg" alt="LET&#x27;S DO IT" width="100%" /></a>
 </p>
@@ -33,10 +32,7 @@
   <a href="https://discord.com/users/515202651726675971"><img src="profile-card/dist/social-discord.svg" alt="Discord" height="40" /></a>
   <a href="https://github.com/maxlol1102?tab=repositories"><img src="profile-card/dist/social-repo.svg" alt="Repositories" height="40" /></a>
 </p>
-<details>
-<summary><a name="globe"><img src="profile-card/dist/globe.svg" alt="Earth globe" width="32%" /></a><a name="quote"><img src="profile-card/dist/quote.svg" alt="Developer quote of the day" width="61%" /></a></summary>
-<p align="center"><a name="globe-big"><img src="profile-card/dist/globe-big.svg" alt="globe" width="80%" /></a></p>
-</details>
+<p align="center"><a name="globe"><img src="profile-card/dist/globe.svg" alt="Earth globe" width="35%" /></a><a name="quote"><img src="profile-card/dist/quote.svg" alt="Developer quote of the day" width="65%" /></a></p>
 <p align="center">
   <a name="snake"><img src="profile-card/dist/snake.svg" alt="Contribution snake" width="100%" /></a>
 </p>
