@@ -7,7 +7,7 @@
 
 username: maxlol1102          # tài khoản GitHub: lấy ảnh đại diện và số commit
 name: Nguyen Vu               # tên lớn trên thẻ ảnh đại diện
-avatar: avatar.jpg            # file trong profile-card/; để trống "" = dùng ảnh đại diện GitHub
+avatar: Images/avatar.jpg     # đường dẫn tính từ gốc repo; để trống "" = dùng ảnh đại diện GitHub
 avatar_width: 300             # bề rộng thẻ ảnh (mặc định 260)
 header_height: 320            # chiều cao box đầu tiên (mặc định 260)
 avatar_position: xMidYMax     # phần ảnh được giữ khi cắt: xMid + YMin (trên) | YMid (giữa) | YMax (dưới)
@@ -48,7 +48,7 @@ showcase:
   tag: ONE CHANCE
   title: ["LET'S", "DO IT"]
   prompt: open to collaborations
-  background: showcase-bg.webp      # ảnh nền box (GIF/WebP động cũng được); để trống "" = nền đốm sáng
+  background: Images/car.gif        # ảnh nền box (GIF động tự nén sang WebP); để trống "" = nền đốm sáng
   background_position: xMidYMid     # phần ảnh được giữ khi cắt
   background_dim: 0.85              # độ tối lớp phủ bên trái (0 = không phủ, 1 = tối hẳn)
   cards:
@@ -71,6 +71,12 @@ socials:
 globe:
   color: "#b6a891"
   caption: BASED IN VIETNAM · UTC+7
+  title: EARTH                  # chữ trên bản to (mở ra khi bấm vào quả cầu)
+  home: [106, 16]               # [kinh độ, vĩ độ] của chấm nhấp nháy (Việt Nam)
+  tilt: 15                      # độ nghiêng quả cầu
+  seconds_per_turn: 18          # số giây xoay hết một vòng
+  frames: 48                    # số khung hình bản nhỏ (nhiều hơn = mượt hơn, file nặng hơn)
+  frames_big: 72                # số khung hình bản to
 
 # ── Box 5: Câu nói mỗi ngày (mỗi ngày lấy một câu, lần lượt) ──
 quote_title: DEVELOPER QUOTE
@@ -85,4 +91,13 @@ quotes:
 
 # ── Box 6: Lưới commit 12 tháng với con rắn ──
 contrib_title: CONTRIBUTION SNAKE
+snake_step: 0.1               # số giây rắn bò qua một ô (trước là 0.055; lớn hơn = chậm hơn)
 contrib_colors: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"]   # 0 commit → nhiều nhất
+
+# ── Bấm vào box thì mở gì (để trống "" = bấm vào không làm gì) ──
+clicks:
+  header: Images/avatar.jpg                 # ảnh đại diện cỡ lớn
+  showcase: ""
+  globe: profile-card/dist/globe-big.svg    # quả địa cầu bản to, tự xoay
+  quote: ""
+  snake: ""

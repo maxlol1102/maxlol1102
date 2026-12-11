@@ -23,7 +23,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          pip install --quiet pyyaml
+          pip install --quiet pyyaml pillow
           python profile-card/build.py
       - name: Commit the cards if they changed
         run: |

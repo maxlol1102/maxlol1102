@@ -118,10 +118,38 @@ def load_config() -> dict:
         return yaml.safe_load(f)
 
 
+def asset(path: str) -> bytes:
+    """Đọc ảnh theo đường dẫn tính từ thư mục gốc repo (vd. Images/avatar.jpg)."""
+    for base in (ROOT.parent, ROOT):
+        if (base / path).exists():
+            return (base / path).read_bytes()
+    raise FileNotFoundError(path)
+
+
+def shrink_gif(data: bytes) -> tuple[bytes, str]:
+    """GIF động rất nặng: đổi sang WebP động (nhẹ hơn khoảng 5 lần) nếu có Pillow."""
+    try:
+        from io import BytesIO
+        from PIL import Image, ImageSequence
+    except ImportError:
+        print("! Chưa có Pillow (pip install pillow): nhúng GIF nguyên bản, file sẽ nặng.")
+        return data, "image/gif"
+    im = Image.open(BytesIO(data))
+    frames = [f.convert("RGB") for f in ImageSequence.Iterator(im)]
+    durations = []
+    for i in range(getattr(im, "n_frames", 1)):
+        im.seek(i)
+        durations.append(im.info.get("duration", 70))
+    buf = BytesIO()
+    frames[0].save(buf, "WEBP", save_all=True, append_images=frames[1:], duration=durations,
+                   loop=0, quality=70, method=6)
+    return buf.getvalue(), "image/webp"
+
+
 def load_avatar(cfg: dict) -> str:
     """Ảnh đại diện nhúng thẳng vào SVG (data URI)."""
     if cfg.get("avatar"):
-        data = (ROOT / cfg["avatar"]).read_bytes()
+        data = asset(cfg["avatar"])
     else:
         url = f"https://github.com/{cfg['username']}.png?size=260"
         with urllib.request.urlopen(url, timeout=30) as r:
@@ -265,9 +293,12 @@ def card_showcase(cfg: dict) -> str:
     # Ảnh nền (tùy chọn): GIF/WebP động vẫn chạy được. Lớp phủ tối bên trái giúp chữ dễ đọc.
     bg = ""
     if s.get("background"):
-        data = (ROOT / s["background"]).read_bytes()
+        data = asset(s["background"])
+        mime = sniff_mime(data)
+        if mime == "image/gif":
+            data, mime = shrink_gif(data)
         bg = (f'<image width="{LW}" height="{H}" preserveAspectRatio="{s.get("background_position", "xMidYMid")} slice" '
-              f'href="{data_uri(data, sniff_mime(data))}"/><rect width="{LW}" height="{H}" fill="url(#fade)"/>')
+              f'href="{data_uri(data, mime)}"/><rect width="{LW}" height="{H}" fill="url(#fade)"/>')
         o_body = ""  # có ảnh nền thì bỏ các đốm sáng
         dim = s.get("background_dim", 0.85)
         defs += (f'<linearGradient id="fade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{c["card"]}" stop-opacity="{dim}"/>'
@@ -350,7 +381,113 @@ def social_badge(item: dict, c: dict) -> str:
     return svg_doc(w, 40, label, body, style, defs)
 
 
-# ─────────────────────────── Box 4 + 5: địa cầu xoay + câu nói ───────────────────────────
+# ─────────────────────────── Box 4: Trái Đất dạng lưới, tự xoay ───────────────────────────
+#
+# Bờ biển lấy từ data/land.json (Natural Earth, 1:110m). Mỗi khung hình chiếu quả cầu theo
+# kinh độ khác nhau (phép chiếu trực giao), rồi SVG đổi lần lượt các khung hình nên trông như xoay.
+
+def _project(lon, lat, lon0, lat0, R, cx, cy):
+    """Chiếu (kinh độ, vĩ độ) lên mặt phẳng. Trả về (x, y, nhìn_thấy)."""
+    lam, phi = math.radians(lon - lon0), math.radians(lat)
+    p0 = math.radians(lat0)
+    cos_c = math.sin(p0) * math.sin(phi) + math.cos(p0) * math.cos(phi) * math.cos(lam)
+    x = R * math.cos(phi) * math.sin(lam)
+    y = R * (math.cos(p0) * math.sin(phi) - math.sin(p0) * math.cos(phi) * math.cos(lam))
+    return cx + x, cy - y, cos_c >= 0
+
+
+def _lines_to_path(lines, lon0, lat0, R, cx, cy, tol):
+    """Chiếu các đường (kinh/vĩ tuyến, bờ biển), bỏ phần khuất sau quả cầu, bỏ bớt điểm sát nhau."""
+    out = []
+    for line in lines:
+        seg, last = [], None
+        for lon, lat in line:
+            x, y, vis = _project(lon, lat, lon0, lat0, R, cx, cy)
+            if not vis:
+                if len(seg) > 1:
+                    out.append(seg)
+                seg, last = [], None
+                continue
+            if last is None or abs(x - last[0]) + abs(y - last[1]) >= tol:
+                seg.append((x, y))
+                last = (x, y)
+        if len(seg) > 1:
+            out.append(seg)
+    # Ghi gọn: số nguyên, điểm sau tính tương đối so với điểm trước (file nhẹ hơn nhiều)
+    parts = []
+    for s in out:
+        pts = [(round(x), round(y)) for x, y in s]
+        d = [f"M{pts[0][0]} {pts[0][1]}l"]
+        d += [f"{bx - ax} {by - ay}" for (ax, ay), (bx, by) in zip(pts, pts[1:]) if (ax, ay) != (bx, by)]
+        parts.append(d[0] + " ".join(d[1:]) if len(d) > 1 else "")
+    return "".join(parts) or "M0 0"
+
+
+def _graticule(step=30):
+    lines = [[(lon, lat) for lat in range(-90, 91, 5)] for lon in range(-180, 180, step)]
+    lines += [[(lon, lat) for lon in range(-180, 181, 5)] for lat in range(-60, 61, step)]
+    return lines
+
+
+def globe_svg(cfg: dict, size: int, big: bool) -> str:
+    """Quả địa cầu. big=False: box 280x280 trong README. big=True: bản to mở ra khi bấm vào."""
+    c, g = cfg["colors"], cfg["globe"]
+    col = g["color"]
+    land = json.loads((ROOT / "data" / "land.json").read_text(encoding="utf-8"))["rings"]
+    R = size * (0.3 if big else 0.26)
+    cx, cy = size / 2, size * (0.5 if big else 0.45)
+    lat0 = g.get("tilt", 15)                       # nghiêng để thấy rõ bán cầu Bắc
+    frames = g.get("frames_big", 90) if big else g.get("frames", 60)
+    T = g.get("seconds_per_turn", 18)              # số giây cho một vòng
+    tol = 2.6 if big else 2.0                      # bỏ điểm cách nhau dưới bấy nhiêu px
+    home_lon, home_lat = g.get("home", [106, 16])  # chấm nhấp nháy (mặc định: Việt Nam)
+
+    grid_d, land_d, hx, hy, hv = [], [], [], [], []
+    for i in range(frames):
+        lon0 = home_lon - 180 + 360 * i / frames  # bắt đầu từ phía sau, xoay về Việt Nam
+        grid_d.append(_lines_to_path(_graticule(), lon0, lat0, R, cx, cy, tol * 2))
+        land_d.append(_lines_to_path(land, lon0, lat0, R, cx, cy, tol))
+        x, y, vis = _project(home_lon, home_lat, lon0, lat0, R, cx, cy)
+        hx.append(f"{x:.1f}"); hy.append(f"{y:.1f}"); hv.append("1" if vis else "0")
+
+    def anim(attr, values):
+        return (f'<animate attributeName="{attr}" values="{";".join(values)}" dur="{T}s" '
+                f'calcMode="discrete" repeatCount="indefinite"/>')
+
+    defs = (
+        f'<linearGradient id="gbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161b22"/><stop offset="1" stop-color="#0d1117"/></linearGradient>'
+        f'<radialGradient id="halo"><stop offset=".72" stop-color="{col}" stop-opacity="0"/><stop offset=".86" stop-color="{col}" stop-opacity=".18"/>'
+        f'<stop offset="1" stop-color="{col}" stop-opacity="0"/></radialGradient>'
+        f'<radialGradient id="core" cx=".38" cy=".35"><stop offset="0" stop-color="{col}" stop-opacity=".18"/><stop offset="1" stop-color="{col}" stop-opacity=".02"/></radialGradient>'
+    )
+    style = """
+    text { font-family: %s }
+    @keyframes ping { 0%% { r: 3; opacity: .9 } 100%% { r: 14; opacity: 0 } }
+    .ping { animation: ping 2s ease-out infinite }""" % SANS
+    sw = 1.1 if big else 0.8
+    ring_rx = R * 1.42
+    title = (f'<text x="{size / 2}" y="40" text-anchor="middle" font-size="13" font-weight="700" letter-spacing="4" '
+             f'fill="{c["muted"]}">{esc(g.get("title", "EARTH"))}</text>') if big else ""
+    body = f"""
+<rect x=".5" y=".5" width="{size - 1}" height="{size - 1}" rx="{20 if big else 14}" fill="url(#gbg)" stroke="{c['card_border']}"/>
+{title}
+<circle cx="{cx}" cy="{cy}" r="{R * 1.18:.1f}" fill="url(#halo)"/>
+<circle cx="{cx}" cy="{cy}" r="{R:.1f}" fill="url(#core)"/>
+<path fill="none" stroke="{col}" stroke-opacity=".22" stroke-width="{sw * .8}" d="{grid_d[0]}">{anim("d", grid_d)}</path>
+<path fill="none" stroke="{col}" stroke-opacity=".9" stroke-width="{sw}" stroke-linejoin="round" d="{land_d[0]}">{anim("d", land_d)}</path>
+<circle cx="{cx}" cy="{cy}" r="{R:.1f}" fill="none" stroke="{col}" stroke-opacity=".75" stroke-width="{sw * 1.4}"/>
+<ellipse cx="{cx}" cy="{cy}" rx="{ring_rx:.1f}" ry="{R * .28:.1f}" fill="none" stroke="{col}" stroke-opacity=".3" stroke-dasharray="3 6" transform="rotate(-16 {cx} {cy})"/>
+<g transform="rotate(-16 {cx} {cy})"><circle r="{3 if not big else 5}" fill="{col}"><animateMotion dur="9s" repeatCount="indefinite"
+  path="M{cx - ring_rx:.1f},{cy} a{ring_rx:.1f},{R * .28:.1f} 0 1,0 {2 * ring_rx:.1f},0 a{ring_rx:.1f},{R * .28:.1f} 0 1,0 {-2 * ring_rx:.1f},0"/></circle></g>
+<g opacity="0">{anim("opacity", hv)}
+  <circle class="ping" cx="{hx[0]}" cy="{hy[0]}" r="3" fill="none" stroke="{c['accent']}" stroke-width="1.5">{anim("cx", hx)}{anim("cy", hy)}</circle>
+  <circle cx="{hx[0]}" cy="{hy[0]}" r="{3 if not big else 4}" fill="{c['accent']}">{anim("cx", hx)}{anim("cy", hy)}</circle>
+</g>
+<text x="{size / 2}" y="{size - (34 if big else 22)}" text-anchor="middle" font-size="{13 if big else 9.5}" font-weight="700" letter-spacing="1.5" fill="{c['muted']}">{esc(g['caption'])}</text>"""
+    return svg_doc(size, size, "Earth wireframe globe", body, style, defs)
+
+
+# ─────────────────────────── Box 5: câu nói mỗi ngày ───────────────────────────
 
 def wrap(text: str, max_chars: int) -> list[str]:
     lines, cur = [], ""
@@ -363,77 +500,38 @@ def wrap(text: str, max_chars: int) -> list[str]:
     return lines + [cur] if cur else lines
 
 
-def card_globe_quote(cfg: dict, today: dt.date) -> str:
-    c, g = cfg["colors"], cfg["globe"]
-    H = 280
-    gx, gy, R = 140, 126, 72  # tâm và bán kính quả cầu
-    col = g["color"]
-
-    # Kinh tuyến: elip có rx thay đổi theo cos() để trông như đang xoay
-    meridians = []
-    N, T = 6, 14  # số kinh tuyến, số giây cho một vòng
-    for k in range(N):
-        vals = ";".join(f"{abs(R * math.cos(math.pi * (i / 24) + math.pi * k / N)):.1f}" for i in range(25))
-        meridians.append(
-            f'<ellipse cx="{gx}" cy="{gy}" rx="{R}" ry="{R}"><animate attributeName="rx" values="{vals}" '
-            f'dur="{T}s" repeatCount="indefinite"/></ellipse>'
-        )
-    parallels = "".join(
-        f'<ellipse cx="{gx}" cy="{gy + dy}" rx="{math.sqrt(R * R - dy * dy):.1f}" ry="{math.sqrt(R * R - dy * dy) * .22:.1f}"/>'
-        for dy in (-48, -24, 0, 24, 48)
-    )
-
-    # Câu nói của ngày hôm nay
+def card_quote(cfg: dict, today: dt.date) -> str:
+    """Box câu nói, rộng 520 (gồm khoảng cách 24px bên trái) để đặt cạnh quả địa cầu."""
+    c = cfg["colors"]
+    W, H, X = 520, 280, 24
+    qw = W - X
     q = cfg["quotes"][today.toordinal() % len(cfg["quotes"])]
     lines = wrap(f"“{q['text']}”", 44)
-    qx0, qw = 304, WIDTH - 304
     ib_y, ib_h = 60, H - 60 - 14
     line_h = 21
     ty = ib_y + (ib_h - len(lines) * line_h - 26) / 2 + 15
     qlines = "".join(
-        f'<text class="mono qline" style="animation-delay:{.3 + i * .25:.2f}s" x="{qx0 + 58}" y="{ty + i * line_h:.1f}" '
+        f'<text class="mono qline" style="animation-delay:{.3 + i * .25:.2f}s" x="{X + 58}" y="{ty + i * line_h:.1f}" '
         f'font-size="13" font-style="italic" fill="{c["text"]}">{esc(line)}</text>'
         for i, line in enumerate(lines)
     )
     author_y = ty + len(lines) * line_h + 14
-
-    defs = (
-        f'<linearGradient id="gbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161b22"/><stop offset="1" stop-color="#0d1117"/></linearGradient>'
-        f'<radialGradient id="halo"><stop offset=".7" stop-color="{col}" stop-opacity="0"/><stop offset=".9" stop-color="{col}" stop-opacity=".16"/>'
-        f'<stop offset="1" stop-color="{col}" stop-opacity="0"/></radialGradient>'
-        f'<radialGradient id="core" cx=".35" cy=".35"><stop offset="0" stop-color="{col}" stop-opacity=".16"/><stop offset="1" stop-color="{col}" stop-opacity=".02"/></radialGradient>'
-        f'<clipPath id="ball"><circle cx="{gx}" cy="{gy}" r="{R}"/></clipPath>'
-    )
     style = """
     text { font-family: %s }
     .mono { font-family: %s }
-    @keyframes ping { 0%% { r: 3; opacity: .9 } 100%% { r: 12; opacity: 0 } }
-    .ping { animation: ping 2s ease-out infinite }
     @keyframes dot { 50%% { opacity: .25 } }
     .dot { animation: dot 1.6s ease-in-out infinite }
     @keyframes fadein { from { opacity: 0; transform: translateX(-4px) } to { opacity: 1; transform: none } }
     .qline, .author { opacity: 0; animation: fadein .6s ease-out forwards }""" % (SANS, MONO)
-
     body = f"""
-<rect x=".5" y=".5" width="279" height="{H - 1}" rx="14" fill="url(#gbg)" stroke="{c['card_border']}"/>
-<circle cx="{gx}" cy="{gy}" r="{R + 14}" fill="url(#halo)"/>
-<circle cx="{gx}" cy="{gy}" r="{R}" fill="url(#core)"/>
-<g clip-path="url(#ball)" fill="none" stroke="{col}" stroke-opacity=".35" stroke-width="1">{parallels}{''.join(meridians)}</g>
-<circle cx="{gx}" cy="{gy}" r="{R}" fill="none" stroke="{col}" stroke-opacity=".75" stroke-width="1.4"/>
-<ellipse cx="{gx}" cy="{gy}" rx="{R + 30}" ry="20" fill="none" stroke="{col}" stroke-opacity=".3" stroke-dasharray="3 6" transform="rotate(-16 {gx} {gy})"/>
-<circle r="3" fill="{col}"><animateMotion dur="9s" repeatCount="indefinite" path="M{gx - R - 30},{gy} a{R + 30},20 0 1,0 {2 * (R + 30)},0 a{R + 30},20 0 1,0 {-2 * (R + 30)},0" rotate="0"/></circle>
-<circle class="ping" cx="{gx + 30}" cy="{gy + 10}" r="3" fill="none" stroke="{c['accent']}" stroke-width="1.5"/>
-<circle cx="{gx + 30}" cy="{gy + 10}" r="3" fill="{c['accent']}"/>
-<text x="140" y="{H - 22}" text-anchor="middle" font-size="9.5" font-weight="700" letter-spacing="1.5" fill="{c['muted']}">{esc(g['caption'])}</text>
-
-<rect x="{qx0 + .5}" y="16.5" width="{qw - 1}" height="{H - 17}" fill="{c['card']}" stroke="#ffffff" stroke-opacity=".12"/>
-<text class="mono" x="{qx0 + 24}" y="44" font-size="10" letter-spacing="3" fill="{c['muted']}">[ {esc(cfg['quote_title'])} ]</text>
-<rect x="{qx0 + 12.5}" y="{ib_y + .5}" width="{qw - 25}" height="{ib_h}" rx="6" fill="#161b22" stroke="#ffffff" stroke-opacity=".08"/>
-<circle class="dot" cx="{WIDTH - 30}" cy="{ib_y + 18}" r="3" fill="{c['accent']}"/>
-<text x="{qx0 + 28}" y="{ty + 12:.1f}" font-size="34" font-weight="800" fill="{c['accent']}" font-family="Georgia, serif">❝</text>
+<rect x="{X + .5}" y="16.5" width="{qw - 1}" height="{H - 17}" fill="{c['card']}" stroke="#ffffff" stroke-opacity=".12"/>
+<text class="mono" x="{X + 24}" y="44" font-size="10" letter-spacing="3" fill="{c['muted']}">[ {esc(cfg['quote_title'])} ]</text>
+<rect x="{X + 12.5}" y="{ib_y + .5}" width="{qw - 25}" height="{ib_h}" rx="6" fill="#161b22" stroke="#ffffff" stroke-opacity=".08"/>
+<circle class="dot" cx="{W - 30}" cy="{ib_y + 18}" r="3" fill="{c['accent']}"/>
+<text x="{X + 28}" y="{ty + 12:.1f}" font-size="34" font-weight="800" fill="{c['accent']}" font-family="Georgia, serif">❝</text>
 {qlines}
-<text class="mono author" style="animation-delay:{.4 + len(lines) * .25:.2f}s" x="{WIDTH - 32}" y="{author_y:.1f}" text-anchor="end" font-size="11" font-weight="700" fill="{c['muted']}">— {esc(q['author'])}</text>"""
-    return svg_doc(WIDTH, H, f"Quote: {q['text']} ({q['author']})", body, style, defs)
+<text class="mono author" style="animation-delay:{.4 + len(lines) * .25:.2f}s" x="{W - 32}" y="{author_y:.1f}" text-anchor="end" font-size="11" font-weight="700" fill="{c['muted']}">— {esc(q['author'])}</text>"""
+    return svg_doc(W, H, f"Quote: {q['text']} ({q['author']})", body, style)
 
 
 # ─────────────────────────── Box 6: lưới commit + con rắn ───────────────────────────
@@ -460,7 +558,8 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
     dist = [0.0]
     for (ax, ay), (bx, by) in zip(pts, pts[1:]):
         dist.append(dist[-1] + math.hypot(bx - ax, by - ay))
-    speed = STEP / 0.055           # px mỗi giây
+    step_time = cfg.get("snake_step", 0.1)  # số giây rắn bò qua một ô (lớn hơn = chậm hơn)
+    speed = STEP / step_time       # px mỗi giây
     run = dist[-1] / speed         # thời gian bò hết lưới
     T = run + 2.5                  # cả vòng lặp, gồm 2.5 giây nghỉ
     sx, sy = pts[0]
@@ -480,7 +579,7 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
     for k in range(5):  # đầu rắn + 4 đốt thân
         snake.append(
             f'<rect x="{sx - CELL / 2:.1f}" y="{sy - CELL / 2:.1f}" width="{CELL}" height="{CELL}" rx="3" fill="{c["snake"]}" '
-            f'opacity="{1 - k * .16:.2f}"><animateMotion path="{path}" begin="m.begin+{k * .055:.3f}s" dur="{run:.2f}s" fill="freeze"/></rect>'
+            f'opacity="{1 - k * .16:.2f}"><animateMotion path="{path}" begin="m.begin+{k * step_time:.3f}s" dur="{run:.2f}s" fill="freeze"/></rect>'
         )
 
     bar_w = 140
@@ -505,23 +604,7 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
     return svg_doc(WIDTH, H, f"{contrib['total']} contributions in the last year", body, style)
 
 
-# ─────────────────────────── trang xem thử ───────────────────────────
-
-def preview_html(cfg: dict) -> str:
-    badges = " ".join(f'<img src="social-{s["icon"]}.svg" height="40">' for s in cfg["socials"])
-    return f"""<!doctype html><meta charset="utf-8"><title>Profile card preview</title>
-<style>body{{margin:0;padding:24px;background:#0d1117;font-family:sans-serif}}
-main{{max-width:830px;margin:auto}} p{{text-align:center;margin:0 0 16px}} img{{max-width:100%}}
-label{{color:#7d8590;font-size:13px}}</style>
-<main>
-<label><input type="checkbox" onchange="document.body.style.background=this.checked?'#fff':'#0d1117'"> nền sáng</label>
-<p><img src="header.svg" width="100%"></p>
-<p><img src="showcase.svg" width="100%"></p>
-<p>{badges}</p>
-<p><img src="globe-quote.svg" width="100%"></p>
-<p><img src="snake.svg" width="100%"></p>
-</main>"""
-
+# ─────────────────────────── README + trang xem thử ───────────────────────────
 
 def link(url: str) -> str:
     """Email viết trơn (ten@gmail.com) thì tự thêm mailto: để bấm vào mở thư."""
@@ -531,25 +614,66 @@ def link(url: str) -> str:
     return url
 
 
+def wrap_link(img: str, url: str, name: str) -> str:
+    """Bọc ảnh trong link. Không có link thì dùng <a name> để GitHub không mở ảnh khi bấm."""
+    return f'<a href="{esc(url)}">{img}</a>' if url else f'<a name="{name}">{img}</a>'
+
+
+def readme_block(cfg: dict, base: str = "profile-card/dist/") -> str:
+    """Toàn bộ phần box trong README. Link khi bấm vào từng box lấy từ mục clicks trong config."""
+    k = cfg.get("clicks", {})
+    def img(file, alt, extra=""):
+        return f'<img src="{base}{file}" alt="{esc(alt)}"{extra} />'
+    socials = "\n".join(
+        "  " + wrap_link(img(f"social-{s['icon']}.svg", s["label"], ' height="40"'), link(s.get("url")), f"social-{s['icon']}")
+        for s in cfg["socials"]
+    )
+    # Hai ảnh địa cầu + câu nói nằm sát nhau (không xuống dòng) để vừa một hàng 35% + 65%
+    row = (wrap_link(img("globe.svg", "Earth globe", ' width="35%"'), k.get("globe", ""), "globe")
+           + wrap_link(img("quote.svg", "Developer quote of the day", ' width="65%"'), k.get("quote", ""), "quote"))
+    return f"""<p align="center">
+  {wrap_link(img("header.svg", f"{cfg['name']}, tech stack", ' width="100%"'), k.get("header", ""), "header")}
+</p>
+<p align="center">
+  {wrap_link(img("showcase.svg", " ".join(cfg["showcase"]["title"]), ' width="100%"'), k.get("showcase", ""), "showcase")}
+</p>
+<p align="center">
+{socials}
+</p>
+<p align="center">{row}</p>
+<p align="center">
+  {wrap_link(img("snake.svg", "Contribution snake", ' width="100%"'), k.get("snake", ""), "snake")}
+</p>"""
+
+
 def update_readme(cfg: dict) -> None:
-    """Viết lại hàng nút mạng xã hội trong README (giữa 2 dòng đánh dấu) theo config.yml."""
+    """Viết lại phần box trong README (giữa 2 dòng đánh dấu cards:start / cards:end)."""
     readme = ROOT.parent / "README.md"
-    start, end = "<!-- socials:start -->", "<!-- socials:end -->"
+    start = "<!-- cards:start: phần này do profile-card/build.py viết, sửa trong profile-card/config.yml -->"
+    end = "<!-- cards:end -->"
     text = readme.read_text(encoding="utf-8")
-    if start not in text or end not in text:
-        print("! README chưa có dòng đánh dấu socials:start / socials:end, bỏ qua.")
+    if "<!-- cards:start" not in text or end not in text:
+        print("! README chưa có dòng đánh dấu cards:start / cards:end, bỏ qua.")
         return
-    rows = []
-    for s in cfg["socials"]:
-        img = f'<img src="profile-card/dist/social-{s["icon"]}.svg" alt="{esc(s["label"])}" height="40" />'
-        url = link(s.get("url"))
-        rows.append(f'  <a href="{esc(url)}">{img}</a>' if url else f"  {img}")
-    block = start + '\n<p align="center">\n' + "\n".join(rows) + "\n</p>\n" + end
-    a, b = text.index(start), text.index(end) + len(end)
-    new = text[:a] + block + text[b:]
+    a, b = text.index("<!-- cards:start"), text.index(end) + len(end)
+    new = text[:a] + start + "\n" + readme_block(cfg) + "\n" + end + text[b:]
     if new != text:
         readme.write_text(new, encoding="utf-8", newline="\n")
-        print("  README.md              nút mạng xã hội đã cập nhật")
+        print("  README.md              phần box đã cập nhật")
+
+
+def preview_html(cfg: dict) -> str:
+    """Trang xem thử dist/preview.html, bố cục giống README."""
+    block = readme_block(cfg, base="").replace('href="Images/', 'href="../../Images/').replace(
+        'href="profile-card/dist/', 'href="')
+    return f"""<!doctype html><meta charset="utf-8"><title>Profile card preview</title>
+<style>body{{margin:0;padding:24px;background:#0d1117;font-family:sans-serif}}
+main{{max-width:830px;margin:auto}} p{{text-align:center;margin:0 0 16px}} img{{max-width:100%;vertical-align:top}}
+label{{color:#7d8590;font-size:13px}}</style>
+<main>
+<label><input type="checkbox" onchange="document.body.style.background=this.checked?'#fff':'#0d1117'"> nền sáng</label>
+{block}
+</main>"""
 
 
 def main() -> None:
@@ -559,15 +683,18 @@ def main() -> None:
     out = {
         "header.svg": card_header(cfg, load_avatar(cfg)),
         "showcase.svg": card_showcase(cfg),
-        "globe-quote.svg": card_globe_quote(cfg, today),
+        "globe.svg": globe_svg(cfg, 280, big=False),
+        "globe-big.svg": globe_svg(cfg, 640, big=True),
+        "quote.svg": card_quote(cfg, today),
         "snake.svg": card_snake(cfg, load_contributions(cfg["username"])),
         "preview.html": preview_html(cfg),
     }
     for s in cfg["socials"]:
         out[f"social-{s['icon']}.svg"] = social_badge(s, cfg["colors"])
     update_readme(cfg)
-    for old in DIST.glob("social-*.svg"):  # xóa nút cũ đã bỏ khỏi config
-        if old.name not in out:
+    keep = set(out)
+    for old in DIST.iterdir():  # xóa file cũ không còn dùng
+        if old.name not in keep:
             old.unlink()
     for name, content in out.items():
         (DIST / name).write_text(content, encoding="utf-8", newline="\n")
