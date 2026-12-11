@@ -10,7 +10,7 @@
     text { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif }
     .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace }
     @keyframes type { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 0 0 0) } }
-    .typed { animation: type 1.2s steps(30) .3s both }
+    .typed { animation: type 1.2s steps(17) .3s both }
     @keyframes blink { 50% { opacity: 0 } }
     .cursor { animation: blink 1s steps(1) infinite }
     @keyframes wave { 0%,60%,100% { transform: rotate(0) } 10%,30% { transform: rotate(14deg) } 20%,40% { transform: rotate(-8deg) } }
@@ -35,8 +35,8 @@
   <circle class="live" cx="12" cy="10" r="3.5" fill="#6cc382"/>
   <text class="mono" x="22" y="14" font-size="11.5" fill="#6cc382">open to freelance</text>
 </g>
-<text class="typed" x="32" y="80" font-size="30" font-weight="700" fill="#ffffff">Hi there, I&#x27;m Vu. I go by Jay.</text>
-<text class="wave" x="434.01399999999995" y="80" font-size="28">👋</text>
+<text class="typed" x="32" y="80" font-size="30" font-weight="700" fill="#ffffff">Hi there, I&#x27;m Vu.</text>
+<text class="wave" x="268.14399999999995" y="80" font-size="28">👋</text>
 <text class="mono sub" style="animation-delay:1.2s" x="32" y="108" font-size="13" fill="#7d8590">M.S. Computer Science · University of Wisconsin–Whitewater · based in Vietnam</text>
 <line x1="32" y1="126" x2="768" y2="126" stroke="#ffffff" stroke-opacity=".07"/>
 <g class="row" style="animation-delay:1.60s"><text x="34" y="154" font-size="17">🎓</text><text x="66" y="154" font-size="16" fill="#e6edf3" fill-opacity=".88">I earned my M.S. in Computer Science from the University of Wisconsin–Whitewater.</text></g><g class="row" style="animation-delay:1.85s"><text x="34" y="192" font-size="17">💼</text><text x="66" y="192" font-size="16" fill="#e6edf3" fill-opacity=".88">Now I&#x27;m working in Vietnam, building AI-powered tools, web apps and 3D web</text><text x="66" y="216" font-size="16" fill="#e6edf3" fill-opacity=".88">experiences.</text></g><g class="row" style="animation-delay:2.10s"><text x="34" y="254" font-size="17">🤝</text><text x="66" y="254" font-size="16" fill="#e6edf3" fill-opacity=".88">I&#x27;m open to freelance work in web apps, data and AI, test automation and 3D web, so feel</text><text x="66" y="278" font-size="16" fill="#e6edf3" fill-opacity=".88">free to reach out.</text></g><g class="row" style="animation-delay:2.35s"><text x="34" y="316" font-size="17">🧠</text><text x="66" y="316" font-size="16" fill="#e6edf3" fill-opacity=".88">I&#x27;m interested in AI modeling, LLM agents and turning data into better decisions.</text></g><g class="row" style="animation-delay:2.60s"><text x="34" y="354" font-size="17">🥊</text><text x="66" y="354" font-size="16" fill="#e6edf3" fill-opacity=".88">Outside of work, I&#x27;m an amateur boxer.</text></g>
