@@ -53,11 +53,11 @@ showcase:
 # url để trống thì nút vẫn hiện nhưng không bấm được. Email ghi dạng mailto:ten@gmail.com
 socials:
   - { label: GitHub,       icon: github,    color: "#f0f6fc", url: "https://github.com/maxlol1102" }
-  - { label: LinkedIn,     icon: linkedin,  color: "#0a66c2", url: "" }
-  - { label: Instagram,    icon: instagram, color: "#e1306c", url: "" }
-  - { label: Facebook,     icon: facebook,  color: "#1877f2", url: "" }
-  - { label: Gmail,        icon: gmail,     color: "#ea4335", url: "" }
-  - { label: Discord,      icon: discord,   color: "#5865f2", url: "" }
+  - { label: LinkedIn,     icon: linkedin,  color: "#0a66c2", url: "https://www.linkedin.com/in/vu-nguyen-cao/" }
+  - { label: Instagram,    icon: instagram, color: "#e1306c", url: "https://www.instagram.com/_nguyen__vu/" }
+  - { label: Facebook,     icon: facebook,  color: "#1877f2", url: "https://www.facebook.com/cn.vuu/" }
+  - { label: Gmail,        icon: gmail,     color: "#ea4335", url: "caonguyenvu2016@gmail.com" }
+  - { label: Discord,      icon: discord,   color: "#5865f2", url: "https://discord.com/users/515202651726675971" }
   - { label: Repositories, icon: repo,      color: "#3fb950", url: "https://github.com/maxlol1102?tab=repositories" }
 
 # ── Box 4: Quả địa cầu xoay ──
