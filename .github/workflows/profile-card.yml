@@ -54,7 +54,7 @@ jobs:
           BODIES=(white black asagi tea gold platinum)
           DAY=$(TZ=Asia/Ho_Chi_Minh date +%j)
           BODY=${BODIES[$(( 10#$DAY % 6 ))]}
-          "$KOI" "$RUNNER_TEMP/snapshot.json" "$RUNNER_TEMP/koi.gif" "$BODY" 800x374 cruise
+          "$KOI" "$RUNNER_TEMP/snapshot.json" "$RUNNER_TEMP/koi.gif" "$BODY" 800x374 dart
           python profile-card/koi/inject.py profile-card/dist/intro.svg "$RUNNER_TEMP/koi.gif" profile-card/dist/intro.svg 0.7
       - name: Commit the cards if they changed
         run: |
