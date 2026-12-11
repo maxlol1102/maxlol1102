@@ -16,7 +16,7 @@ avatar_position: xMidYMax     # phần ảnh được giữ khi cắt: xMid + YM
 intro:
   window_title: ~/jay/about.md
   status: open to freelance           # nhãn xanh nhấp nháy góc trên phải; để trống "" = ẩn
-  greeting: Hi there, I'm Vu. I go by Jay.
+  greeting: Hi there, I'm Vu.
   subtitle: M.S. Computer Science · University of Wisconsin–Whitewater · based in Vietnam
   bio:
     - { icon: "🎓", text: "I earned my M.S. in Computer Science from the University of Wisconsin–Whitewater." }
