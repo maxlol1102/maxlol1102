@@ -852,29 +852,47 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()
     rnd = random.Random(f"snake-{today}-{contrib['total']}")
 
-    def bfs(a, b):
-        prev, queue = {a: None}, [a]
-        for p in queue:
+    MOVES = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+
+    def turns(heading):  # rắn chỉ đi thẳng hoặc rẽ, không quay đầu
+        return [m for m in MOVES if heading is None or m != (-heading[0], -heading[1])]
+
+    def can_leave(p, heading):  # vào ô p theo hướng này rồi có đi tiếp được không (tránh ngõ cụt)
+        return any((p[0] + m[0], p[1] + m[1]) in grid for m in turns(heading))
+
+    def bfs(a, heading, b):
+        """Đường ngắn nhất từ a tới b mà không bước nào quay đầu (tìm theo cặp ô + hướng)."""
+        start = (a, heading)
+        prev, queue = {start: None}, [start]
+        end = None
+        for state in queue:
+            p, h = state
             if p == b:
+                end = state
                 break
-            nbrs = [(p[0] + 1, p[1]), (p[0] - 1, p[1]), (p[0], p[1] + 1), (p[0], p[1] - 1)]
-            rnd.shuffle(nbrs)
-            for q in nbrs:
-                if q in grid and q not in prev:
-                    prev[q] = p
+            ms = turns(h)
+            rnd.shuffle(ms)
+            for m in ms:
+                q = ((p[0] + m[0], p[1] + m[1]), m)
+                if q[0] in grid and q not in prev and can_leave(*q):
+                    prev[q] = state
                     queue.append(q)
-        out = [b]
+        if end is None:
+            return None
+        out = [end]
         while prev[out[-1]] is not None:
             out.append(prev[out[-1]])
         return out[::-1]
 
     food = {p for p, d in grid.items() if d["count"] > 0}
-    cur = rnd.choice(sorted(grid))
+    cur, heading = rnd.choice(sorted(grid)), None
     route = [cur]
     if not food:  # không có commit: bò lang thang một lúc
         for _ in range(150):
-            nxt = [q for q in ((cur[0] + 1, cur[1]), (cur[0] - 1, cur[1]), (cur[0], cur[1] + 1), (cur[0], cur[1] - 1)) if q in grid]
-            cur = rnd.choice(nxt)
+            ms = [m for m in turns(heading) if (cur[0] + m[0], cur[1] + m[1]) in grid
+                  and can_leave((cur[0] + m[0], cur[1] + m[1]), m)]
+            heading = rnd.choice(ms)
+            cur = (cur[0] + heading[0], cur[1] + heading[1])
             route.append(cur)
     cols = max(p[0] for p in grid) + 1
     while food:
@@ -883,10 +901,16 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
         else:
             near = sorted(food, key=lambda p: abs(p[0] - cur[0]) + abs(p[1] - cur[1]) + rnd.random())[:4]
             target = rnd.choices(near, weights=[5, 3, 2, 1][:len(near)])[0]
-        for p in bfs(cur, target)[1:]:
+        if target == cur:
+            continue
+        path = bfs(cur, heading, target)
+        if path is None:  # ô ở ngõ cụt (vd. cột cuối chỉ có 1 ngày): không quay đầu thì không tới được, bỏ qua
+            food.discard(target)
+            continue
+        for p, h in path[1:]:
             route.append(p)
             food.discard(p)
-        cur = target
+        cur, heading = path[-1]
 
     pts = [(x0 + wi * STEP + CELL / 2, y0 + di * STEP + CELL / 2) for wi, di in route]
     step_time = cfg.get("snake_step", 0.1)  # số giây rắn bò qua một ô (lớn hơn = chậm hơn)
@@ -902,7 +926,7 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
     for (wi, di), d in sorted(grid.items()):
         x, y = x0 + wi * STEP, y0 + di * STEP
         eat = ""
-        if d["count"] > 0:  # ô có commit: bị "ăn" khi rắn đi qua, hiện lại khi vòng mới bắt đầu
+        if d["count"] > 0 and (wi, di) in first_visit:  # ô có commit: bị "ăn" khi rắn đi qua, hiện lại khi vòng mới
             t_i = first_visit[(wi, di)]
             eat = f'<set attributeName="fill" to="{levels[0]}" begin="m.begin+{t_i:.2f}s" dur="{T - t_i:.2f}s"/>'
         tip = f"<title>{d['date']}: {d['count']}</title>" if d["date"] else ""
