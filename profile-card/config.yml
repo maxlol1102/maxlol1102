@@ -52,8 +52,9 @@ showcase:
   background_position: xMidYMid     # phần ảnh được giữ khi cắt
   background_dim: 0.85              # độ tối lớp phủ bên trái (0 = không phủ, 1 = tối hẳn)
   cards:
-    - { icon: target, text: KEEP GRINDING }       # icon: target | star | bolt | heart
-    - { icon: star,   text: AIM FOR THE BEST }
+    # icon: target | star | bolt | heart ; background: ảnh/GIF nền (tùy chọn) ; dim: độ tối lớp phủ 0-1
+    - { icon: target, text: KEEP GRINDING,    background: Images/keepgrinding.gif,  dim: 0.45 }
+    - { icon: star,   text: AIM FOR THE BEST, background: Images/aimforthebest.gif, dim: 0.45 }
 
 # ── Box 3: Nút mạng xã hội (icon trong profile-card/icons/social/) ──
 # url để trống thì nút vẫn hiện nhưng không bấm được. Email ghi thẳng địa chỉ, tự thêm mailto:
@@ -75,8 +76,8 @@ globe:
   home: [106, 16]               # [kinh độ, vĩ độ] của chấm nhấp nháy (Việt Nam)
   tilt: 15                      # độ nghiêng quả cầu
   seconds_per_turn: 18          # số giây xoay hết một vòng
-  frames: 48                    # số khung hình bản nhỏ (nhiều hơn = mượt hơn, file nặng hơn)
-  frames_big: 72                # số khung hình bản to
+  frames: 120                   # số khung hình bản nhỏ (nhiều hơn = mượt hơn, file nặng hơn)
+  frames_big: 120               # số khung hình bản to
 
 # ── Box 5: Câu nói mỗi ngày (mỗi ngày lấy một câu, lần lượt) ──
 quote_title: DEVELOPER QUOTE
@@ -96,8 +97,15 @@ contrib_colors: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"]   # 0 co
 
 # ── Bấm vào box thì mở gì (để trống "" = bấm vào không làm gì) ──
 clicks:
-  header: Images/avatar.jpg                 # ảnh đại diện cỡ lớn
+  header: ""
   showcase: ""
-  globe: profile-card/dist/globe-big.svg    # quả địa cầu bản to, tự xoay
+  globe: ""
   quote: ""
   snake: ""
+
+# ── Bấm vào thì mở to ngay trong README, bấm lần nữa thì thu lại (ưu tiên hơn clicks) ──
+zoom:
+  header: Images/avatar.jpg                 # bấm box ảnh đại diện: hiện ảnh to
+  header_width: 45%
+  globe: profile-card/dist/globe-big.svg    # bấm hàng quả địa cầu: hiện quả cầu to
+  globe_width: 80%

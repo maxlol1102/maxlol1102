@@ -126,8 +126,9 @@ def asset(path: str) -> bytes:
     raise FileNotFoundError(path)
 
 
-def shrink_gif(data: bytes) -> tuple[bytes, str]:
-    """GIF động rất nặng: đổi sang WebP động (nhẹ hơn khoảng 5 lần) nếu có Pillow."""
+def shrink_gif(data: bytes, box: tuple[int, int] | None = None) -> tuple[bytes, str]:
+    """GIF động rất nặng: cắt đúng tỉ lệ khung (box = rộng, cao), thu nhỏ còn tối đa gấp đôi
+    khung, rồi đổi sang WebP động. File nhẹ hơn khoảng 5-10 lần. Cần Pillow."""
     try:
         from io import BytesIO
         from PIL import Image, ImageSequence
@@ -136,13 +137,24 @@ def shrink_gif(data: bytes) -> tuple[bytes, str]:
         return data, "image/gif"
     im = Image.open(BytesIO(data))
     frames = [f.convert("RGB") for f in ImageSequence.Iterator(im)]
+    if box:
+        bw, bh = box
+        w, h = frames[0].size
+        if w / h > bw / bh:                     # ảnh rộng hơn khung: cắt bớt hai bên
+            cw, ch = round(h * bw / bh), h
+        else:                                   # ảnh cao hơn khung: cắt bớt trên dưới
+            cw, ch = w, round(w * bh / bw)
+        left, top = (w - cw) // 2, (h - ch) // 2
+        scale = min(1.0, 1.4 * bw / cw)
+        size = (max(1, round(cw * scale)), max(1, round(ch * scale)))
+        frames = [f.crop((left, top, left + cw, top + ch)).resize(size, Image.LANCZOS) for f in frames]
     durations = []
     for i in range(getattr(im, "n_frames", 1)):
         im.seek(i)
         durations.append(im.info.get("duration", 70))
     buf = BytesIO()
     frames[0].save(buf, "WEBP", save_all=True, append_images=frames[1:], duration=durations,
-                   loop=0, quality=70, method=6)
+                   loop=0, quality=60, method=6)
     return buf.getvalue(), "image/webp"
 
 
@@ -291,14 +303,17 @@ def card_showcase(cfg: dict) -> str:
         [c["orbs"][0], c["orbs"][1], "#8a6cff"], [(40, 200, 150), (330, 30, 150), (290, 230, 120)], "s")
     defs = o_defs + f'<clipPath id="left"><rect width="{LW}" height="{H}" rx="14"/></clipPath>'
     # Ảnh nền (tùy chọn): GIF/WebP động vẫn chạy được. Lớp phủ tối bên trái giúp chữ dễ đọc.
-    bg = ""
-    if s.get("background"):
-        data = asset(s["background"])
+    def background(path: str, w: float, h: float) -> str:
+        data = asset(path)
         mime = sniff_mime(data)
         if mime == "image/gif":
-            data, mime = shrink_gif(data)
+            data, mime = shrink_gif(data, (round(w), round(h)))
+        return data_uri(data, mime)
+
+    bg = ""
+    if s.get("background"):
         bg = (f'<image width="{LW}" height="{H}" preserveAspectRatio="{s.get("background_position", "xMidYMid")} slice" '
-              f'href="{data_uri(data, mime)}"/><rect width="{LW}" height="{H}" fill="url(#fade)"/>')
+              f'href="{background(s["background"], LW, H)}"/><rect width="{LW}" height="{H}" fill="url(#fade)"/>')
         o_body = ""  # có ảnh nền thì bỏ các đốm sáng
         dim = s.get("background_dim", 0.85)
         defs += (f'<linearGradient id="fade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{c["card"]}" stop-opacity="{dim}"/>'
@@ -317,11 +332,20 @@ def card_showcase(cfg: dict) -> str:
     for i, card in enumerate(s["cards"][:2]):
         y = i * (ch + 16)
         cx = LW + 16 + (WIDTH - LW - 16) / 2
+        cw = WIDTH - LW - 16
+        text_fill = c["muted"]
+        if card.get("background"):  # ảnh nền của thẻ nhỏ, phủ tối để chữ và icon nổi lên
+            defs += f'<clipPath id="card{i}"><rect x="{LW + 16}" y="{y}" width="{cw}" height="{ch}" rx="14"/></clipPath>'
+            cards.append(
+                f'<g clip-path="url(#card{i})"><image x="{LW + 16}" y="{y}" width="{cw}" height="{ch}" preserveAspectRatio="xMidYMid slice" '
+                f'href="{background(card["background"], cw, ch)}"/>'
+                f'<rect x="{LW + 16}" y="{y}" width="{cw}" height="{ch}" fill="{c["card"]}" fill-opacity="{card.get("dim", 0.5)}"/></g>')
+            text_fill = "#ffffff"
         cards.append(
-            f'<rect x="{LW + 16.5}" y="{y + .5}" width="{WIDTH - LW - 17}" height="{ch - 1}" rx="14" fill="{c["card"]}" stroke="{c["card_border"]}"/>'
+            f'<rect x="{LW + 16.5}" y="{y + .5}" width="{WIDTH - LW - 17}" height="{ch - 1}" rx="14" fill="{"none" if card.get("background") else c["card"]}" stroke="{c["card_border"]}"/>'
             f'<g transform="translate({cx - 14},{y + 24}) scale(1.17)"><g class="pulse" style="animation-delay:{i * 1.2}s" '
             f'fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round">{ICONS.get(card["icon"], ICONS["star"])}</g></g>'
-            f'<text x="{cx}" y="{y + 76}" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="2.5" fill="{c["muted"]}">{esc(card["text"])}</text>'
+            f'<text x="{cx}" y="{y + 76}" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="2.5" fill="{text_fill}">{esc(card["text"])}</text>'
         )
 
     style = o_style + """
@@ -439,7 +463,7 @@ def globe_svg(cfg: dict, size: int, big: bool) -> str:
     lat0 = g.get("tilt", 15)                       # nghiêng để thấy rõ bán cầu Bắc
     frames = g.get("frames_big", 90) if big else g.get("frames", 60)
     T = g.get("seconds_per_turn", 18)              # số giây cho một vòng
-    tol = 2.6 if big else 2.0                      # bỏ điểm cách nhau dưới bấy nhiêu px
+    tol = 2.6 if big else 2.4                      # bỏ điểm cách nhau dưới bấy nhiêu px
     home_lon, home_lat = g.get("home", [106, 16])  # chấm nhấp nháy (mặc định: Việt Nam)
 
     grid_d, land_d, hx, hy, hv = [], [], [], [], []
@@ -619,9 +643,16 @@ def wrap_link(img: str, url: str, name: str) -> str:
     return f'<a href="{esc(url)}">{img}</a>' if url else f'<a name="{name}">{img}</a>'
 
 
+def zoomable(summary: str, big_src: str, name: str, width: str) -> str:
+    """Bấm vào ảnh thì ảnh to mở ra ngay bên dưới, bấm lần nữa thì thu lại (thẻ <details>)."""
+    big = f'<a name="{name}-big"><img src="{big_src}" alt="{name}" width="{width}" /></a>'
+    return f"<details>\n<summary>{summary}</summary>\n<p align=\"center\">{big}</p>\n</details>"
+
+
 def readme_block(cfg: dict, base: str = "profile-card/dist/") -> str:
-    """Toàn bộ phần box trong README. Link khi bấm vào từng box lấy từ mục clicks trong config."""
+    """Toàn bộ phần box trong README. Mục zoom: bấm vào mở to tại chỗ. Mục clicks: bấm vào mở link."""
     k = cfg.get("clicks", {})
+    z = cfg.get("zoom", {})
     def img(file, alt, extra=""):
         return f'<img src="{base}{file}" alt="{esc(alt)}"{extra} />'
     socials = "\n".join(
@@ -631,16 +662,26 @@ def readme_block(cfg: dict, base: str = "profile-card/dist/") -> str:
     # Hai ảnh địa cầu + câu nói nằm sát nhau (không xuống dòng) để vừa một hàng 35% + 65%
     row = (wrap_link(img("globe.svg", "Earth globe", ' width="35%"'), k.get("globe", ""), "globe")
            + wrap_link(img("quote.svg", "Developer quote of the day", ' width="65%"'), k.get("quote", ""), "quote"))
-    return f"""<p align="center">
-  {wrap_link(img("header.svg", f"{cfg['name']}, tech stack", ' width="100%"'), k.get("header", ""), "header")}
-</p>
+    header = wrap_link(img("header.svg", f"{cfg['name']}, tech stack", ' width="100%"'), k.get("header", ""), "header")
+    if z.get("header"):
+        header = zoomable(wrap_link(img("header.svg", f"{cfg['name']}, tech stack", ' width="100%"'), "", "header"),
+                          z["header"], "header", z.get("header_width", "60%"))
+    else:
+        header = f'<p align="center">\n  {header}\n</p>'
+    row = f'<p align="center">{row}</p>'
+    if z.get("globe"):  # cả hàng địa cầu + câu nói là phần bấm được, mở quả cầu to bên dưới
+        # 32% + 61%: chừa chỗ cho mũi tên ▸ của thẻ <details> để hai ảnh vẫn nằm cùng hàng
+        row = zoomable(wrap_link(img("globe.svg", "Earth globe", ' width="32%"'), "", "globe")
+                       + wrap_link(img("quote.svg", "Developer quote of the day", ' width="61%"'), "", "quote"),
+                       z["globe"], "globe", z.get("globe_width", "80%"))
+    return f"""{header}
 <p align="center">
   {wrap_link(img("showcase.svg", " ".join(cfg["showcase"]["title"]), ' width="100%"'), k.get("showcase", ""), "showcase")}
 </p>
 <p align="center">
 {socials}
 </p>
-<p align="center">{row}</p>
+{row}
 <p align="center">
   {wrap_link(img("snake.svg", "Contribution snake", ' width="100%"'), k.get("snake", ""), "snake")}
 </p>"""
