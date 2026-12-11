@@ -106,6 +106,8 @@ quotes:
 # ── Box 6: Lưới commit 12 tháng với con rắn ──
 contrib_footer: ""            # dòng chữ nhỏ cuối box commit; để trống = không hiện
 snake_step: 0.1               # số giây rắn bò qua một ô (trước là 0.055; lớn hơn = chậm hơn)
+snake_length: 3               # số đốt lúc đầu; mỗi lần ăn một ô commit dài thêm một đốt
+snake_max_length: 30          # dài tối đa; lưới chỉ 7 hàng nên rắn dài quá sẽ tự kẹt
 contrib_colors: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"]   # 0 commit → nhiều nhất
 
 # ── Bấm vào box thì mở gì (để trống "" = bấm vào không làm gì) ──

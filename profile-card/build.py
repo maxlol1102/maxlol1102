@@ -847,98 +847,180 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
             grid[(wi, row_of(d, i))] = d
 
     # Đường con rắn: bò ngẫu nhiên. Từ một ô bất kỳ, chọn ngẫu nhiên một trong vài ô có commit
-    # gần nhất chưa ăn, bò tới đó theo đường ngắn nhất (rẽ ngẫu nhiên), lặp tới khi ăn hết.
-    # Mỗi ngày (hoặc khi số commit đổi) rắn đi một đường khác.
+    # gần nhất chưa ăn (thỉnh thoảng đi lang thang), bò tới đó theo đường ngắn nhất, lặp tới khi ăn hết.
+    # Luật như trò rắn săn mồi: chỉ đi thẳng hoặc rẽ (không quay đầu), mỗi lần ăn dài thêm một đốt,
+    # đầu không bao giờ đâm vào thân. Ăn hết thì rắn bò tiếp về chỗ xuất phát, thân thu ngắn dần,
+    # rồi mồi hiện lại và vòng mới nối liền (không dừng). Mỗi ngày (hoặc khi số commit đổi) đi đường khác.
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()
     rnd = random.Random(f"snake-{today}-{contrib['total']}")
-
+    INIT = cfg.get("snake_length", 3)        # số đốt lúc đầu (gồm cả đầu)
+    MAXL = max(cfg.get("snake_max_length", 30), INIT)  # dài tối đa (lưới chỉ 7 hàng, dài quá sẽ tự kẹt)
     MOVES = [(1, 0), (-1, 0), (0, 1), (0, -1)]
 
-    def turns(heading):  # rắn chỉ đi thẳng hoặc rẽ, không quay đầu
+    def turns(heading):  # chỉ đi thẳng hoặc rẽ, không quay đầu
         return [m for m in MOVES if heading is None or m != (-heading[0], -heading[1])]
 
-    def can_leave(p, heading):  # vào ô p theo hướng này rồi có đi tiếp được không (tránh ngõ cụt)
-        return any((p[0] + m[0], p[1] + m[1]) in grid for m in turns(heading))
+    def step(p, m):
+        return (p[0] + m[0], p[1] + m[1])
 
-    def bfs(a, heading, b):
-        """Đường ngắn nhất từ a tới b mà không bước nào quay đầu (tìm theo cặp ô + hướng)."""
-        start = (a, heading)
-        prev, queue = {start: None}, [start]
-        end = None
+    def can_leave(p, heading):  # vào ô p theo hướng này rồi có đi tiếp được không (tránh ngõ cụt)
+        return any(step(p, m) in grid for m in turns(heading))
+
+    def body_at(r, n, length):  # các ô thân (không gồm đầu) ở bước n; trước khi bò, thân nằm chồng ở ô đầu
+        return {r[max(n - j, 0)] for j in range(1, length)}
+
+    route, eats, food = [], [], {p for p, d in grid.items() if d["count"] > 0}
+
+    def bfs(heading, goal, length):
+        """Đường ngắn nhất tới trạng thái goal(ô, hướng), không quay đầu, né thân (thân cũ rút dần)."""
+        n0 = len(route) - 1
+        last = {}
+        for i in range(max(n0 - length - 3, 0), n0 + 1):
+            last[route[i]] = i
+        reach = length + 2  # dè chừng: thân có thể dài thêm khi ăn dọc đường
+
+        def blocked(c, d):  # ô c còn bị thân chiếm ở bước thứ d tính từ bây giờ?
+            return c in last and d <= reach - 1 - (n0 - last[c])
+
+        start = (route[-1], heading)
+        prev, queue, dist = {start: None}, [start], {start: 0}
         for state in queue:
+            if state != start and goal(*state):
+                out = [state]
+                while prev[out[-1]] is not None:
+                    out.append(prev[out[-1]])
+                return out[::-1]
             p, h = state
-            if p == b:
-                end = state
-                break
             ms = turns(h)
             rnd.shuffle(ms)
             for m in ms:
-                q = ((p[0] + m[0], p[1] + m[1]), m)
-                if q[0] in grid and q not in prev and can_leave(*q):
-                    prev[q] = state
+                q = (step(p, m), m)
+                if q[0] in grid and q not in prev and can_leave(*q) and not blocked(q[0], dist[state] + 1):
+                    prev[q], dist[q] = state, dist[state] + 1
                     queue.append(q)
-        if end is None:
-            return None
-        out = [end]
-        while prev[out[-1]] is not None:
-            out.append(prev[out[-1]])
-        return out[::-1]
+        return None
 
-    food = {p for p, d in grid.items() if d["count"] > 0}
-    cur, heading = rnd.choice(sorted(grid)), None
-    route = [cur]
-    if not food:  # không có commit: bò lang thang một lúc
-        for _ in range(150):
-            ms = [m for m in turns(heading) if (cur[0] + m[0], cur[1] + m[1]) in grid
-                  and can_leave((cur[0] + m[0], cur[1] + m[1]), m)]
-            heading = rnd.choice(ms)
-            cur = (cur[0] + heading[0], cur[1] + heading[1])
-            route.append(cur)
+    def try_append(path, length):
+        """Thử bò theo path (mô phỏng từng bước); nếu đầu đâm vào thân thì bỏ, không ghi gì."""
+        r, eaten, new_eats = route + [p for p, _ in path[1:]], set(), []
+        for n in range(len(route), len(r)):
+            if r[n] in food and r[n] not in eaten:
+                eaten.add(r[n])
+                new_eats.append(n)
+                length = min(length + 1, MAXL)
+            if r[n] in body_at(r, n, length):
+                return None
+        # không chui vào chỗ hẹp: phía trước đầu phải còn đủ ô trống cho cả thân (như AI chơi rắn)
+        body, head = body_at(r, len(r) - 1, length), r[-1]
+        seen, queue = {head}, [head]
+        for p in queue:
+            for m in MOVES:
+                q = step(p, m)
+                if q in grid and q not in seen and q not in body:
+                    seen.add(q)
+                    queue.append(q)
+            if len(seen) > length + 4:
+                return r, eaten, new_eats, length
+        return None
+
+    def commit(path, res):
+        nonlocal cur, heading, length
+        route[:], eaten, new_eats, length = res
+        food.difference_update(eaten)
+        eats.extend(new_eats)
+        cur, heading = path[-1]
+
+    cur, heading, length = rnd.choice(sorted(set(grid) - food) or sorted(grid)), None, INIT
+    route.append(cur)
     cols = max(p[0] for p in grid) + 1
-    while food:
-        if rnd.random() < 0.45:  # rẽ đi lang thang tới một ô ngẫu nhiên trước khi tìm mồi tiếp
-            target = rnd.choice([p for p in grid if abs(p[0] - cur[0]) <= cols // 4])
+    fails = 0
+    while (food or len(route) < 120) and fails < 200 and len(route) < 3000:
+        if not food or rnd.random() < 0.4:  # đi lang thang tới một ô ngẫu nhiên
+            target = rnd.choice([p for p in grid if abs(p[0] - cur[0]) <= cols // 4 and p != cur])
         else:
             near = sorted(food, key=lambda p: abs(p[0] - cur[0]) + abs(p[1] - cur[1]) + rnd.random())[:4]
             target = rnd.choices(near, weights=[5, 3, 2, 1][:len(near)])[0]
-        if target == cur:
+        path = bfs(heading, lambda p, h: p == target, length)
+        res = try_append(path, length) if path else None
+        if res:
+            commit(path, res)
+            fails = 0
             continue
-        path = bfs(cur, heading, target)
-        if path is None:  # ô ở ngõ cụt (vd. cột cuối chỉ có 1 ngày): không quay đầu thì không tới được, bỏ qua
-            food.discard(target)
-            continue
-        for p, h in path[1:]:
-            route.append(p)
-            food.discard(p)
-        cur, heading = path[-1]
+        fails += 1
+        # bị thân chắn: bò một bước an toàn sang chỗ khác rồi tìm lại
+        for m in rnd.sample(turns(heading), len(turns(heading))):
+            q = step(cur, m)
+            if q in grid and can_leave(q, m):
+                res = try_append([(cur, heading), (q, m)], length)
+                if res:
+                    commit([(cur, heading), (q, m)], res)
+                    break
+        if fails % 25 == 0 and target in food and path is None:
+            food.discard(target)  # ngõ cụt (vd. cột cuối chỉ có 1 ngày): không tới được mà không quay đầu
+
+    # Về chỗ xuất phát để vòng sau nối liền: tới ô đầu tiên với hướng không ngược bước đầu tiên
+    shrink_from = len(route) - 1
+    if len(route) > 1:
+        first = (route[1][0] - route[0][0], route[1][1] - route[0][1])
+        home = route[0]
+        for _ in range(40):
+            path = bfs(heading, lambda p, h: p == home and h != (-first[0], -first[1]) and step(p, first) in grid, length)
+            res = try_append(path, length) if path else None
+            if res and len(path) > 1:
+                commit(path, res)
+                break
+            # chưa về được: bò thêm một bước an toàn rồi thử lại
+            for m in rnd.sample(turns(heading), len(turns(heading))):
+                q = step(cur, m)
+                if q in grid and can_leave(q, m) and try_append([(cur, heading), (q, m)], length):
+                    commit([(cur, heading), (q, m)], try_append([(cur, heading), (q, m)], length))
+                    break
+        if route[-1] != home:
+            shrink_from = None  # hiếm: không về được thì vòng sau bắt đầu lại như cũ
 
     pts = [(x0 + wi * STEP + CELL / 2, y0 + di * STEP + CELL / 2) for wi, di in route]
     step_time = cfg.get("snake_step", 0.1)  # số giây rắn bò qua một ô (lớn hơn = chậm hơn)
-    run = (len(route) - 1) * step_time   # thời gian bò hết đường
-    T = run + 2.5                        # cả vòng lặp, gồm 2.5 giây nghỉ
+    N = len(route) - 1
+    run = N * step_time                  # thời gian bò hết đường
+    T = run if shrink_from is not None else run + 2.5   # nối liền: vòng mới bắt đầu ngay
     sx, sy = pts[0]
-    path = "M0,0 " + " ".join(f"L{px - sx:.1f},{py - sy:.1f}" for px, py in pts[1:])
-    first_visit = {}
-    for k, p in enumerate(route):
-        first_visit.setdefault(p, k * step_time)
+    eat_time = {route[n]: n * step_time for n in eats}
 
     cells = []
     for (wi, di), d in sorted(grid.items()):
         x, y = x0 + wi * STEP, y0 + di * STEP
         eat = ""
-        if d["count"] > 0 and (wi, di) in first_visit:  # ô có commit: bị "ăn" khi rắn đi qua, hiện lại khi vòng mới
-            t_i = first_visit[(wi, di)]
+        if (wi, di) in eat_time:  # ô có commit: bị "ăn" khi đầu rắn tới, hiện lại khi vòng mới bắt đầu
+            t_i = eat_time[(wi, di)]
             eat = f'<set attributeName="fill" to="{levels[0]}" begin="m.begin+{t_i:.2f}s" dur="{T - t_i:.2f}s"/>'
         tip = f"<title>{d['date']}: {d['count']}</title>" if d["date"] else ""
         cells.append(f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" rx="2" fill="{levels[d["level"]]}" '
                      f'stroke="#ffffff" stroke-opacity=".05">{tip}{eat}</rect>')
 
+    # Đốt thứ k luôn ở ô mà đầu đã đi qua k bước trước. Đốt mới mọc ra ở đuôi đúng lúc đầu ăn mồi;
+    # trên đường về, đuôi thu dần cho tới khi chỉ còn cái đầu đúng ở ô xuất phát (khớp với đầu vòng sau).
+    total_len = min(INIT + len(eats), MAXL)
+    hide = {}
+    if shrink_from is not None and total_len > 1:
+        span = N - shrink_from
+        for i, k in enumerate(range(total_len - 1, 0, -1)):
+            hide[k] = (shrink_from + span * (i + 1) / total_len) * step_time
     snake = []
-    for k in range(5):  # đầu rắn + 4 đốt thân
+    for k in range(total_len):
+        op = 1 - 0.55 * k / max(total_len - 1, 1)
+        seg_path = "M0,0 " + " ".join(f"L{px - sx:.1f},{py - sy:.1f}" for px, py in pts[1:N - k + 1])
+        motion = (f'<animateMotion path="{seg_path}" begin="m.begin+{k * step_time:.3f}s" '
+                  f'dur="{(N - k) * step_time:.2f}s" fill="freeze"/>' if N - k > 0 else "")
+        anim = ""
+        if k >= INIT:
+            t_g = eats[k - INIT] * step_time
+            anim += f'<set attributeName="opacity" to="{op:.2f}" begin="m.begin+{t_g:.2f}s" dur="{T - t_g:.2f}s"/>'
+        if k in hide:
+            anim += f'<set attributeName="opacity" to="0" begin="m.begin+{hide[k]:.2f}s" dur="{max(T - hide[k], 0.01):.2f}s"/>'
         snake.append(
             f'<rect x="{sx - CELL / 2:.1f}" y="{sy - CELL / 2:.1f}" width="{CELL}" height="{CELL}" rx="3" fill="{c["snake"]}" '
-            f'opacity="{1 - k * .16:.2f}"><animateMotion path="{path}" begin="m.begin+{k * step_time:.3f}s" dur="{run:.2f}s" fill="freeze"/></rect>'
-        )
+            f'opacity="{op if k < INIT else 0:.2f}">{motion}{anim}</rect>')
+    snake.reverse()  # vẽ đuôi trước, đầu sau cùng (đầu nằm trên)
 
     # Tên tháng: đặt ở cột đầu tiên của mỗi tháng, bỏ nhãn nếu sát nhãn trước (giống GitHub)
     months, last_col, last_month = [], -9, None
