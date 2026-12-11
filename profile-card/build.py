@@ -846,11 +846,11 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
         for i, d in enumerate(week):
             grid[(wi, row_of(d, i))] = d
 
-    # Đường con rắn: bò ngẫu nhiên. Từ một ô bất kỳ, chọn ngẫu nhiên một trong vài ô có commit
-    # gần nhất chưa ăn (thỉnh thoảng đi lang thang), bò tới đó theo đường ngắn nhất, lặp tới khi ăn hết.
+    # Đường con rắn: bò vào từ mép trái, săn các ô có commit theo kiểu "gần nhất trước" nhưng có chút
+    # ngẫu nhiên (chọn giữa vài ô gần nhất, hiếm khi rẽ ngang), bò theo đường ngắn nhất tới từng ô.
     # Luật như trò rắn săn mồi: chỉ đi thẳng hoặc rẽ (không quay đầu), mỗi lần ăn dài thêm một đốt,
-    # đầu không bao giờ đâm vào thân. Ăn hết thì rắn bò tiếp về chỗ xuất phát, thân thu ngắn dần,
-    # rồi mồi hiện lại và vòng mới nối liền (không dừng). Mỗi ngày (hoặc khi số commit đổi) đi đường khác.
+    # đầu không bao giờ đâm vào thân. Ăn hết thì bò ra góc dưới phải rồi chui hẳn ra ngoài khung;
+    # vòng mới bắt đầu ngay, mồi hiện lại. Mỗi ngày (hoặc khi số commit đổi) đi đường khác.
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()
     rnd = random.Random(f"snake-{today}-{contrib['total']}")
     INIT = cfg.get("snake_length", 3)        # số đốt lúc đầu (gồm cả đầu)
@@ -930,16 +930,27 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
         eats.extend(new_eats)
         cur, heading = path[-1]
 
-    cur, heading, length = rnd.choice(sorted(set(grid) - food) or sorted(grid)), None, INIT
-    route.append(cur)
-    cols = max(p[0] for p in grid) + 1
+    def safe_step():  # bị thân chắn: bò một bước an toàn sang chỗ khác
+        for m in rnd.sample(turns(heading), len(turns(heading))):
+            q = step(cur, m)
+            if q in grid and can_leave(q, m):
+                res = try_append([(cur, heading), (q, m)], length)
+                if res:
+                    commit([(cur, heading), (q, m)], res)
+                    return
+
+    # Bò vào từ ngoài mép trái, ở hàng trên cùng của cột đầu tiên
+    r0 = min(r for wi, r in grid if wi == 0)
+    off_left = math.ceil((x0 + CELL) / STEP) + 1          # số ô để hẳn ra ngoài mép trái
+    route.extend((-k, r0) for k in range(off_left + INIT, 0, -1))
+    cur, heading, length = route[-1], (1, 0), INIT
     fails = 0
-    while (food or len(route) < 120) and fails < 200 and len(route) < 3000:
-        if not food or rnd.random() < 0.4:  # đi lang thang tới một ô ngẫu nhiên
-            target = rnd.choice([p for p in grid if abs(p[0] - cur[0]) <= cols // 4 and p != cur])
-        else:
-            near = sorted(food, key=lambda p: abs(p[0] - cur[0]) + abs(p[1] - cur[1]) + rnd.random())[:4]
-            target = rnd.choices(near, weights=[5, 3, 2, 1][:len(near)])[0]
+    while food and fails < 200 and len(route) < 3000:
+        if rnd.random() < 0.06:  # thỉnh thoảng rẽ ngang một chút cho tự nhiên
+            target = rnd.choice([p for p in grid if abs(p[0] - cur[0]) <= 6 and p != cur])
+        else:  # gần nhất trước, chọn ngẫu nhiên giữa 3 ô gần nhất (ưu tiên ô gần hơn)
+            near = sorted(food, key=lambda p: abs(p[0] - cur[0]) + abs(p[1] - cur[1]) + rnd.random() * 1.5)[:3]
+            target = rnd.choices(near, weights=[8, 3, 1][:len(near)])[0]
         path = bfs(heading, lambda p, h: p == target, length)
         res = try_append(path, length) if path else None
         if res:
@@ -947,42 +958,32 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
             fails = 0
             continue
         fails += 1
-        # bị thân chắn: bò một bước an toàn sang chỗ khác rồi tìm lại
-        for m in rnd.sample(turns(heading), len(turns(heading))):
-            q = step(cur, m)
-            if q in grid and can_leave(q, m):
-                res = try_append([(cur, heading), (q, m)], length)
-                if res:
-                    commit([(cur, heading), (q, m)], res)
-                    break
+        safe_step()
         if fails % 25 == 0 and target in food and path is None:
             food.discard(target)  # ngõ cụt (vd. cột cuối chỉ có 1 ngày): không tới được mà không quay đầu
 
-    # Về chỗ xuất phát để vòng sau nối liền: tới ô đầu tiên với hướng không ngược bước đầu tiên
-    shrink_from = len(route) - 1
-    if len(route) > 1:
-        first = (route[1][0] - route[0][0], route[1][1] - route[0][1])
-        home = route[0]
-        for _ in range(40):
-            path = bfs(heading, lambda p, h: p == home and h != (-first[0], -first[1]) and step(p, first) in grid, length)
-            res = try_append(path, length) if path else None
-            if res and len(path) > 1:
-                commit(path, res)
-                break
-            # chưa về được: bò thêm một bước an toàn rồi thử lại
-            for m in rnd.sample(turns(heading), len(turns(heading))):
-                q = step(cur, m)
-                if q in grid and can_leave(q, m) and try_append([(cur, heading), (q, m)], length):
-                    commit([(cur, heading), (q, m)], try_append([(cur, heading), (q, m)], length))
-                    break
-        if route[-1] != home:
-            shrink_from = None  # hiếm: không về được thì vòng sau bắt đầu lại như cũ
+    # Ăn hết: bò ra góc dưới phải (ô phải nhất của hàng dưới cùng) rồi đi thẳng ra ngoài mép phải
+    bottom = max(r for _, r in grid)
+    corner = (max(wi for wi, r in grid if r == bottom), bottom)
+    for _ in range(60):
+        if cur == corner and heading != (-1, 0):
+            break
+        path = bfs(heading, lambda p, h: p == corner and h != (-1, 0), length)
+        res = try_append(path, length) if path else None
+        if res:
+            commit(path, res)
+            break
+        safe_step()
+    seamless = cur == corner and heading != (-1, 0)
+    if seamless:
+        off_right = math.ceil((WIDTH - x0) / STEP) + 1      # cột đã ra hẳn ngoài mép phải
+        route.extend((col, bottom) for col in range(corner[0] + 1, off_right + length + 1))
 
     pts = [(x0 + wi * STEP + CELL / 2, y0 + di * STEP + CELL / 2) for wi, di in route]
     step_time = cfg.get("snake_step", 0.1)  # số giây rắn bò qua một ô (lớn hơn = chậm hơn)
     N = len(route) - 1
     run = N * step_time                  # thời gian bò hết đường
-    T = run if shrink_from is not None else run + 2.5   # nối liền: vòng mới bắt đầu ngay
+    T = run if seamless else run + 2.5   # rắn đã ra hẳn ngoài khung: vòng mới bắt đầu ngay
     sx, sy = pts[0]
     eat_time = {route[n]: n * step_time for n in eats}
 
@@ -997,14 +998,8 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
         cells.append(f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" rx="2" fill="{levels[d["level"]]}" '
                      f'stroke="#ffffff" stroke-opacity=".05">{tip}{eat}</rect>')
 
-    # Đốt thứ k luôn ở ô mà đầu đã đi qua k bước trước. Đốt mới mọc ra ở đuôi đúng lúc đầu ăn mồi;
-    # trên đường về, đuôi thu dần cho tới khi chỉ còn cái đầu đúng ở ô xuất phát (khớp với đầu vòng sau).
+    # Đốt thứ k luôn ở ô mà đầu đã đi qua k bước trước. Đốt mới mọc ra ở đuôi đúng lúc đầu ăn mồi.
     total_len = min(INIT + len(eats), MAXL)
-    hide = {}
-    if shrink_from is not None and total_len > 1:
-        span = N - shrink_from
-        for i, k in enumerate(range(total_len - 1, 0, -1)):
-            hide[k] = (shrink_from + span * (i + 1) / total_len) * step_time
     snake = []
     for k in range(total_len):
         op = 1 - 0.55 * k / max(total_len - 1, 1)
@@ -1015,8 +1010,6 @@ def card_snake(cfg: dict, contrib: dict | None) -> str:
         if k >= INIT:
             t_g = eats[k - INIT] * step_time
             anim += f'<set attributeName="opacity" to="{op:.2f}" begin="m.begin+{t_g:.2f}s" dur="{T - t_g:.2f}s"/>'
-        if k in hide:
-            anim += f'<set attributeName="opacity" to="0" begin="m.begin+{hide[k]:.2f}s" dur="{max(T - hide[k], 0.01):.2f}s"/>'
         snake.append(
             f'<rect x="{sx - CELL / 2:.1f}" y="{sy - CELL / 2:.1f}" width="{CELL}" height="{CELL}" rx="3" fill="{c["snake"]}" '
             f'opacity="{op if k < INIT else 0:.2f}">{motion}{anim}</rect>')
