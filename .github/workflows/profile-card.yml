@@ -27,7 +27,7 @@ jobs:
           python profile-card/build.py
       - name: Commit the cards if they changed
         run: |
-          git add profile-card/dist
+          git add profile-card/dist README.md
           if git diff --cached --quiet; then
             echo "Nothing changed."
             exit 0

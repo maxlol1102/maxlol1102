@@ -73,6 +73,8 @@ def sniff_mime(data: bytes) -> str:
         return "image/jpeg"
     if data[:4] == b"\x89PNG":
         return "image/png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
     if data[:4] == b"GIF8":
         return "image/gif"
     if data.lstrip()[:1] == b"<":
@@ -169,8 +171,9 @@ def load_contributions(login: str) -> dict | None:
 
 def card_header(cfg: dict, avatar: str) -> str:
     c = cfg["colors"]
-    H = 260
-    px, pw = 276, WIDTH - 276  # khung tech stack bên phải
+    AW = cfg.get("avatar_width", 260)          # bề rộng thẻ ảnh đại diện
+    H = cfg.get("header_height", 260)          # chiều cao cả box
+    px, pw = AW + 16, WIDTH - AW - 16          # khung tech stack bên phải
 
     # Xếp các viên thuốc thành hàng, mỗi hàng tối đa 450px, căn giữa
     pills, row, row_w, rows = [], [], 0.0, []
@@ -211,7 +214,7 @@ def card_header(cfg: dict, avatar: str) -> str:
     o_defs, o_style, o_body = orbs(c["orbs"], [(px + 110, 210, 150), (px + pw - 40, 30, 140), (px + pw - 30, 220, 120)], "h")
     defs = (
         o_defs
-        + f'<clipPath id="avclip"><rect width="260" height="{H}" rx="14"/></clipPath>'
+        + f'<clipPath id="avclip"><rect width="{AW}" height="{H}" rx="14"/></clipPath>'
         + f'<clipPath id="panel"><rect x="{px}" width="{pw}" height="{H}" rx="20"/></clipPath>'
         + '<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#08080d" stop-opacity="0"/>'
           '<stop offset="1" stop-color="#08080d" stop-opacity=".92"/></linearGradient>'
@@ -228,9 +231,9 @@ def card_header(cfg: dict, avatar: str) -> str:
 
     body = f"""
 <g clip-path="url(#avclip)">
-  <rect width="260" height="{H}" fill="{c['card']}"/>
-  <image width="260" height="{H}" preserveAspectRatio="xMidYMid slice" href="{avatar}"/>
-  <rect width="260" height="{H}" fill="url(#shade)"/>
+  <rect width="{AW}" height="{H}" fill="{c['card']}"/>
+  <image width="{AW}" height="{H}" preserveAspectRatio="{cfg.get('avatar_position', 'xMidYMid')} slice" href="{avatar}"/>
+  <rect width="{AW}" height="{H}" fill="url(#shade)"/>
   <rect class="shine" x="0" y="-20" width="90" height="{H + 40}" fill="url(#shine)"/>
 </g>
 <text x="16" y="{H - 38}" font-size="17" font-weight="700" fill="#fff">{esc(cfg['name'])}</text>
@@ -259,6 +262,16 @@ def card_showcase(cfg: dict) -> str:
     o_defs, o_style, o_body = orbs(
         [c["orbs"][0], c["orbs"][1], "#8a6cff"], [(40, 200, 150), (330, 30, 150), (290, 230, 120)], "s")
     defs = o_defs + f'<clipPath id="left"><rect width="{LW}" height="{H}" rx="14"/></clipPath>'
+    # Ảnh nền (tùy chọn): GIF/WebP động vẫn chạy được. Lớp phủ tối bên trái giúp chữ dễ đọc.
+    bg = ""
+    if s.get("background"):
+        data = (ROOT / s["background"]).read_bytes()
+        bg = (f'<image width="{LW}" height="{H}" preserveAspectRatio="{s.get("background_position", "xMidYMid")} slice" '
+              f'href="{data_uri(data, sniff_mime(data))}"/><rect width="{LW}" height="{H}" fill="url(#fade)"/>')
+        o_body = ""  # có ảnh nền thì bỏ các đốm sáng
+        dim = s.get("background_dim", 0.85)
+        defs += (f'<linearGradient id="fade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{c["card"]}" stop-opacity="{dim}"/>'
+                 f'<stop offset=".55" stop-color="{c["card"]}" stop-opacity="{dim * .45:.2f}"/><stop offset="1" stop-color="{c["card"]}" stop-opacity=".1"/></linearGradient>')
 
     prompt = f"> {s['prompt']}"
     cursor_x = 28 + text_width(prompt, 12, mono=True) + 4
@@ -295,7 +308,7 @@ def card_showcase(cfg: dict) -> str:
     body = f"""
 <rect width="{LW}" height="{H}" rx="14" fill="{c['card']}"/>
 <g clip-path="url(#left)">
-  {o_body}
+  {bg}{o_body}
   <g fill="none" stroke="#fff" stroke-opacity=".08">
     <circle cx="170" cy="110" r="45"/><circle cx="170" cy="110" r="90"/>
     <circle class="ring" cx="170" cy="110" r="135" stroke-dasharray="4 10" stroke-opacity=".14"/>
@@ -510,6 +523,35 @@ label{{color:#7d8590;font-size:13px}}</style>
 </main>"""
 
 
+def link(url: str) -> str:
+    """Email viết trơn (ten@gmail.com) thì tự thêm mailto: để bấm vào mở thư."""
+    url = (url or "").strip()
+    if url and "@" in url and "://" not in url and not url.startswith("mailto:"):
+        return "mailto:" + url
+    return url
+
+
+def update_readme(cfg: dict) -> None:
+    """Viết lại hàng nút mạng xã hội trong README (giữa 2 dòng đánh dấu) theo config.yml."""
+    readme = ROOT.parent / "README.md"
+    start, end = "<!-- socials:start -->", "<!-- socials:end -->"
+    text = readme.read_text(encoding="utf-8")
+    if start not in text or end not in text:
+        print("! README chưa có dòng đánh dấu socials:start / socials:end, bỏ qua.")
+        return
+    rows = []
+    for s in cfg["socials"]:
+        img = f'<img src="profile-card/dist/social-{s["icon"]}.svg" alt="{esc(s["label"])}" height="40" />'
+        url = link(s.get("url"))
+        rows.append(f'  <a href="{esc(url)}">{img}</a>' if url else f"  {img}")
+    block = start + '\n<p align="center">\n' + "\n".join(rows) + "\n</p>\n" + end
+    a, b = text.index(start), text.index(end) + len(end)
+    new = text[:a] + block + text[b:]
+    if new != text:
+        readme.write_text(new, encoding="utf-8", newline="\n")
+        print("  README.md              nút mạng xã hội đã cập nhật")
+
+
 def main() -> None:
     cfg = load_config()
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()  # theo giờ Việt Nam
@@ -523,6 +565,7 @@ def main() -> None:
     }
     for s in cfg["socials"]:
         out[f"social-{s['icon']}.svg"] = social_badge(s, cfg["colors"])
+    update_readme(cfg)
     for old in DIST.glob("social-*.svg"):  # xóa nút cũ đã bỏ khỏi config
         if old.name not in out:
             old.unlink()

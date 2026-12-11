@@ -7,7 +7,10 @@
 
 username: maxlol1102          # tài khoản GitHub: lấy ảnh đại diện và số commit
 name: Nguyen Vu               # tên lớn trên thẻ ảnh đại diện
-avatar: ""                    # để trống = dùng ảnh đại diện GitHub; hoặc tên file trong profile-card/
+avatar: avatar.jpg            # file trong profile-card/; để trống "" = dùng ảnh đại diện GitHub
+avatar_width: 300             # bề rộng thẻ ảnh (mặc định 260)
+header_height: 320            # chiều cao box đầu tiên (mặc định 260)
+avatar_position: xMidYMax     # phần ảnh được giữ khi cắt: xMid + YMin (trên) | YMid (giữa) | YMax (dưới)
 
 # Màu dùng chung (mã hex)
 colors:
@@ -45,12 +48,16 @@ showcase:
   tag: ONE CHANCE
   title: ["LET'S", "DO IT"]
   prompt: open to collaborations
+  background: showcase-bg.webp      # ảnh nền box (GIF/WebP động cũng được); để trống "" = nền đốm sáng
+  background_position: xMidYMid     # phần ảnh được giữ khi cắt
+  background_dim: 0.85              # độ tối lớp phủ bên trái (0 = không phủ, 1 = tối hẳn)
   cards:
     - { icon: target, text: KEEP GRINDING }       # icon: target | star | bolt | heart
     - { icon: star,   text: AIM FOR THE BEST }
 
 # ── Box 3: Nút mạng xã hội (icon trong profile-card/icons/social/) ──
-# url để trống thì nút vẫn hiện nhưng không bấm được. Email ghi dạng mailto:ten@gmail.com
+# url để trống thì nút vẫn hiện nhưng không bấm được. Email ghi thẳng địa chỉ, tự thêm mailto:
+# Chạy build.py (hoặc đẩy lên GitHub) là link trong README tự cập nhật theo đây.
 socials:
   - { label: GitHub,       icon: github,    color: "#f0f6fc", url: "https://github.com/maxlol1102" }
   - { label: LinkedIn,     icon: linkedin,  color: "#0a66c2", url: "https://www.linkedin.com/in/vu-nguyen-cao/" }
