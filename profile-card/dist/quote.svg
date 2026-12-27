@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="520" height="280" viewBox="0 0 520 280" role="img">
-<title>Quote: Computers are good at following instructions, but not at reading your mind. (Donald Knuth)</title>
+<title>Quote: First, solve the problem. Then, write the code. (John Johnson)</title>
 <defs></defs>
 <style>
     text { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif }
@@ -15,6 +15,6 @@
 <rect x="36.5" y="60.5" width="471" height="206" rx="6" fill="#161b22" stroke="#ffffff" stroke-opacity=".08"/>
 <circle class="dot" cx="490" cy="78" r="3" fill="#6cc382"/>
 <text x="52" y="156.0" font-size="34" font-weight="800" fill="#6cc382" font-family="Georgia, serif">❝</text>
-<text class="mono qline" style="animation-delay:0.30s" x="82" y="144.0" font-size="13" font-style="italic" fill="#e6edf3">“Computers are good at following</text><text class="mono qline" style="animation-delay:0.55s" x="82" y="165.0" font-size="13" font-style="italic" fill="#e6edf3">instructions, but not at reading your mind.”</text>
-<text class="mono author" style="animation-delay:0.90s" x="488" y="200.0" text-anchor="end" font-size="11" font-weight="700" fill="#7d8590">— Donald Knuth</text>
+<text class="mono qline" style="animation-delay:0.30s" x="82" y="144.0" font-size="13" font-style="italic" fill="#e6edf3">“First, solve the problem. Then, write the</text><text class="mono qline" style="animation-delay:0.55s" x="82" y="165.0" font-size="13" font-style="italic" fill="#e6edf3">code.”</text>
+<text class="mono author" style="animation-delay:0.90s" x="488" y="200.0" text-anchor="end" font-size="11" font-weight="700" fill="#7d8590">— John Johnson</text>
 </svg>
